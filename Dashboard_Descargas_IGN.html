@@ -1,0 +1,960 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard IGN - Descargas</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Roboto', sans-serif;
+            background-color: #f4f7f9;
+            margin: 0;
+            padding: 20px;
+            color: #333;
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+            background: #fff;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        }
+        .header h1 {
+            margin: 0;
+            font-size: 24px;
+            color: #005581;
+        }
+        .period {
+            font-size: 14px;
+            color: #666;
+        }
+        .kpi-container {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        .kpi-card {
+            background: #fff;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            text-align: center;
+        }
+        .kpi-card .value {
+            display: block;
+            font-size: 32px;
+            font-weight: bold;
+            color: #005581;
+        }
+        .kpi-card .label {
+            font-size: 14px;
+            color: #888;
+            text-transform: uppercase;
+        }
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 1fr 1.5fr;
+            gap: 20px;
+        }
+        .card {
+            background: #fff;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            min-height: 450px;
+        }
+        .card h2 {
+            margin-top: 0;
+            font-size: 18px;
+            border-bottom: 2px solid #f0f0f0;
+            padding-bottom: 10px;
+            margin-bottom: 20px;
+        }
+        .controls {
+            display: flex;
+            justify-content: flex-end;
+            margin-bottom: 15px;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .detail-category-controls {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+        .detail-category-controls .hint {
+            font-size: 11px;
+            color: #6b7b8c;
+        }
+        .detail-category-message {
+            display: none;
+            font-size: 12px;
+            color: #8a4b00;
+            background: #fff7e6;
+            border: 1px solid #ffd59a;
+            border-radius: 6px;
+            padding: 8px 10px;
+        }
+        .detail-category-message.is-visible {
+            display: block;
+        }
+        .detail-category-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 8px 12px;
+            max-width: 100%;
+            padding: 8px 10px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            background: #fff;
+        }
+        .detail-category-option {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+            color: #334;
+            line-height: 1.2;
+        }
+        .detail-category-option input {
+            margin: 0;
+        }
+        .category-controls {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+        }
+        .category-chart-layout {
+            display: grid;
+            grid-template-columns: 1.3fr 1fr;
+            gap: 16px;
+            align-items: start;
+        }
+        .category-legend {
+            max-height: 400px;
+            overflow: auto;
+            border: 1px solid #eef2f5;
+            border-radius: 8px;
+            padding: 10px;
+            background: #fafcfd;
+        }
+        .legend-item {
+            display: grid;
+            grid-template-columns: 12px 1fr;
+            gap: 8px;
+            align-items: start;
+            padding: 7px 4px;
+            border-bottom: 1px solid #eef2f5;
+            cursor: pointer;
+        }
+        .legend-item:last-child {
+            border-bottom: none;
+        }
+        .legend-color {
+            width: 12px;
+            height: 12px;
+            border-radius: 3px;
+            margin-top: 3px;
+        }
+        .legend-main {
+            font-size: 12px;
+            color: #1f2d3d;
+            line-height: 1.35;
+            word-break: break-word;
+        }
+        .legend-sub {
+            font-size: 11px;
+            color: #6b7b8c;
+            margin-top: 2px;
+        }
+        .detail-chart-layout {
+            display: grid;
+            grid-template-columns: 1.35fr 0.85fr;
+            gap: 16px;
+            align-items: start;
+        }
+        .detail-legend {
+            max-height: 540px;
+            overflow: auto;
+            border: 1px solid #eef2f5;
+            border-radius: 8px;
+            padding: 10px;
+            background: #fafcfd;
+        }
+        .detail-legend.is-hidden {
+            display: none;
+        }
+        .detail-legend-item {
+            display: grid;
+            grid-template-columns: 12px 1fr;
+            gap: 8px;
+            align-items: start;
+            padding: 7px 4px;
+            border-bottom: 1px solid #eef2f5;
+        }
+        .detail-legend-item:last-child {
+            border-bottom: none;
+        }
+        .detail-legend-main {
+            font-size: 12px;
+            color: #1f2d3d;
+            line-height: 1.35;
+            word-break: break-word;
+        }
+        .detail-legend-sub {
+            font-size: 11px;
+            color: #6b7b8c;
+            margin-top: 2px;
+        }
+        .detail-empty-state {
+            min-height: 360px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            border: 1px dashed #cfdbe6;
+            border-radius: 10px;
+            background: #fbfdff;
+            color: #5f6f7f;
+            text-align: center;
+        }
+        .detail-empty-state strong {
+            color: #005581;
+        }
+        .btn-icon,
+        .label-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 1.1em;
+            height: 1.1em;
+        }
+        .btn-icon {
+            margin-right: 6px;
+            font-size: 14px;
+            line-height: 1;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            white-space: nowrap;
+            border: 0;
+        }
+        select {
+            padding: 5px 10px;
+            border-radius: 6px;
+            border: 1px solid #ddd;
+        }
+        .bar-label {
+            font-size: 10px;
+            fill: #333;
+        }
+        .bar {
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+        .bar:hover {
+            opacity: 0.8;
+        }
+        .tooltip {
+            position: absolute;
+            background: rgba(0,0,0,0.8);
+            color: #fff;
+            padding: 8px 12px;
+            border-radius: 4px;
+            font-size: 12px;
+            pointer-events: none;
+            visibility: hidden;
+            z-index: 1000;
+        }
+        .treemap-rect {
+            stroke: #fff;
+            cursor: pointer;
+            transition: filter 0.2s;
+        }
+        .treemap-rect:hover {
+            filter: brightness(0.9);
+        }
+        .treemap-text {
+            font-size: 12px;
+            fill: #fff;
+            pointer-events: none;
+        }
+        .reset-btn {
+            display: inline-flex;
+            align-items: center;
+            font-size: 12px;
+            background: #005581;
+            color: white;
+            border: none;
+            padding: 5px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-left: 10px;
+        }
+        @media (max-width: 1200px) {
+            .dashboard-grid {
+                grid-template-columns: 1fr;
+            }
+            .category-chart-layout {
+                grid-template-columns: 1fr;
+            }
+            .detail-chart-layout {
+                grid-template-columns: 1fr;
+            }
+            .category-legend {
+                max-height: 260px;
+            }
+            .detail-legend {
+                max-height: 260px;
+            }
+            .detail-category-list {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="tooltip" class="tooltip"></div>
+
+    <div class="header">
+        <div>
+            <h1>Archivos más descargados - ign.gob.ar</h1>
+            <div class="period">Periodo: Febrero 2026 - Abril 2026</div>
+        </div>
+        <img src="https://www.ign.gob.ar/sites/all/themes/ign_bootstrap/logo.png" alt="IGN Logo" height="50">
+    </div>
+
+    <div class="kpi-container">
+        <div class="kpi-card">
+            <span class="label">Total Descargas</span>
+            <span class="value">157,744</span>
+        </div>
+        <div class="kpi-card">
+            <span class="label">Categoría Líder</span>
+            <span class="value">Mapas Escolares</span>
+        </div>
+        <div class="kpi-card">
+            <span class="label">Archivo Más Buscado</span>
+            <span class="value" style="font-size: 14px; margin-top: 10px;">ARG ParteContinentalAmericana Nº3 mudo 2023</span>
+        </div>
+    </div>
+
+    <div class="dashboard-grid">
+        <div class="card">
+            <h2>Distribución por Categoría <button id="reset-filter" class="reset-btn" type="button" style="display:none" aria-label="Volver atrás y ver todas las categorías"><span class="btn-icon" aria-hidden="true">←</span><span>Ver Todas</span></button></h2>
+            <div class="category-controls">
+                <label for="category-chart-selector" style="font-size: 12px; color: #666;"><span class="label-icon" aria-hidden="true">◔</span><span class="sr-only">Selector de visualización de categorías</span> Visualización:</label>
+                <select id="category-chart-selector" aria-label="Seleccionar visualización de distribución por categoría">
+                    <option value="treemap">Treemap</option>
+                    <option value="pie">Torta</option>
+                </select>
+            </div>
+            <div class="category-chart-layout">
+                <div id="treemap-container"></div>
+                <div id="category-legend" class="category-legend"></div>
+            </div>
+        </div>
+        <div class="card">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #f0f0f0; margin-bottom: 20px;">
+                <h2 style="border:none; margin:0">Detalle de Archivos</h2>
+                <div class="controls" style="align-items: center;">
+                    <label style="font-size: 12px; align-self: center;"><span class="label-icon" aria-hidden="true">▦</span> Mostrar Top:</label>
+                    <select id="top-selector" aria-label="Seleccionar cantidad de elementos del detalle">
+                        <option value="10">Top 10</option>
+                        <option value="20">Top 20</option>
+                        <option value="50">Top 50</option>
+                        <option value="100">Top 100</option>
+                    </select>
+                    <label for="detail-chart-selector" style="font-size: 12px; align-self: center;"><span class="label-icon" aria-hidden="true">◔</span> Tipo:</label>
+                    <select id="detail-chart-selector" aria-label="Seleccionar tipo de gráfico del detalle">
+                        <option value="bar">Barras</option>
+                        <option value="pie">Torta</option>
+                    </select>
+                </div>
+            </div>
+            <div class="detail-category-controls">
+                <label for="detail-category-selector" style="font-size: 12px; color: #666;"><span class="label-icon" aria-hidden="true">☑</span> Categorías para detalle:</label>
+                <div id="detail-category-selector" class="detail-category-list" role="group" aria-label="Seleccionar una o más categorías para el detalle de archivos"></div>
+                <div id="detail-category-message" class="detail-category-message" role="status" aria-live="polite"></div>
+                <div class="hint">Marcá una o más categorías. Si dejás todo sin marcar, te avisaremos para que selecciones al menos una.</div>
+            </div>
+            <div class="detail-chart-layout">
+                <div id="bar-chart-container"></div>
+                <div id="detail-legend" class="detail-legend is-hidden" aria-live="polite"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const rawData = [{"name": "ARG ParteContinentalAmericana N\u00ba3 mudo 2023", "category": "mapas-escolares", "value": 24425, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/ARG%20PCA%20N%C2%BA3%20mudo%202023.pdf"}, {"name": "PLANISFERIO MERCATOR N\u00ba3 2023", "category": "mapas-escolares", "value": 23651, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/PLANISFERIO%20MERCATOR%20N%C2%BA3%202023.pdf"}, {"name": "CONTINENTE AMERICANO POL MUDO N\u00ba3 2023", "category": "mapas-escolares", "value": 17711, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/CONTINENTE%20AMERICANO%20POL%20MUDO%20N%C2%BA3_2023.pdf"}, {"name": "Esc Planisferio Nro5", "category": "mapas-escolares", "value": 7959, "url": "https://www.ign.gob.ar/descargas/mapas_mudos/ZIP/Esc%20Planisferio.zip"}, {"name": "ARG BICO N\u00ba5 mudo 2023", "category": "mapas-escolares", "value": 6508, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/ARG%20BICO%20N%C2%BA5%20mudo%202023.pdf"}, {"name": "AMERICA 2025 A4", "category": "mapas-escolares", "value": 3648, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/AMERICA%202025%20A4.pdf"}, {"name": "ARG BICO FISICO 2025 A4", "category": "mapas-escolares", "value": 3032, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/ARG%20BICO%20FISICO%202025%20A4.pdf"}, {"name": "PLANISFERIO PATTERSON fisico 2025 A3", "category": "mapas-escolares", "value": 2752, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/PLANISFERIO%20PATTERSON%20fisico%202025%20A3.pdf"}, {"name": "ISLAS MALVINAS POL MUDO N\u00ba3 2023", "category": "mapas-escolares", "value": 2674, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/ISLAS%20MALVINAS%20POL%20MUDO%20N%C2%BA3_2023.pdf"}, {"name": "PLANISFERIO-AITOFF-N\u00ba5", "category": "mapas-escolares", "value": 2470, "url": "https://www.ign.gob.ar/descargas/mapas_mudos/ZIP/PLANISFERIO-AITOFF-N%C2%BA5.zip"}, {"name": "ARG BICO POLITICO 2025 A4", "category": "mapas-escolares", "value": 2403, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/ARG%20BICO%20POLITICO%202025%20A4.pdf"}, {"name": "PLANISFERIO AITOFF N\u00ba3 2023", "category": "mapas-escolares", "value": 2390, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/PLANISFERIO%20AITOFF%20N%C2%BA3_2023.pdf"}, {"name": "BUENOS AIRES POL MUDO N\u00ba3 2023", "category": "mapas-escolares", "value": 2367, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/BUENOS%20AIRES%20POL%20MUDO%20N%C2%BA3%202023.pdf"}, {"name": "PLANISFERIO PATTERSON politico 2025 A3", "category": "mapas-escolares", "value": 2137, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/PLANISFERIO%20PATTERSON%20politico%202025%20A3.pdf"}, {"name": "ARG BICO INVERTIDO COPLA A4 2021", "category": "mapas-escolares", "value": 1912, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/ARG%20BICO%20INVERTIDO%20COPLA%20A4%202021.pdf"}, {"name": "PLANISFERIO AITOFF N\u00ba5 2023", "category": "mapas-escolares", "value": 1500, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/PLANISFERIO%20AITOFF%20N%C2%BA5%202023.pdf"}, {"name": "MENDOZA POL MUDO N\u00ba3 2023", "category": "mapas-escolares", "value": 1320, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/MENDOZA%20POL%20MUDO%20N%C2%BA3%202023.pdf"}, {"name": "MALVINAS FISICO POLITICO WEB 2017", "category": "mapas-escolares", "value": 1289, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/MALVINAS%20FISICO%20POLITICO%20WEB%202017.pdf"}, {"name": "SUDAMERICA 2005 A3", "category": "mapas-escolares", "value": 1247, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/SUDAMERICA%202005%20A3.pdf"}, {"name": "AFRICA 2025 A4", "category": "mapas-escolares", "value": 1236, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/AFRICA%202025%20A4.pdf"}, {"name": "BUENOS AIRES POLITICO WEB 2017", "category": "mapas-escolares", "value": 1190, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/BUENOS%20AIRES%20POLITICO%20WEB%202017.pdf"}, {"name": "EUROPA 2025 A4", "category": "mapas-escolares", "value": 1151, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/EUROPA%202025%20A4.pdf"}, {"name": "PLANISFERIO AITOFF 2025 A3", "category": "mapas-escolares", "value": 1100, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/PLANISFERIO%20AITOFF%202025%20A3.pdf"}, {"name": "AMERICA-ANTARTIDA 2005 A3", "category": "mapas-escolares", "value": 1088, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/AMERICA-ANTARTIDA%202005%20A3.pdf"}, {"name": "sistemas informacion geografica nivel i qgis", "category": "cccg", "value": 1060, "url": "https://www.ign.gob.ar/descargas/cccg/sistemas_informacion_geografica_nivel_i_qgis.pdf"}, {"name": "ARGENTINA BICO politico 2005 A3", "category": "mapas-escolares", "value": 1023, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/ARGENTINA%20BICO%20politico%202005%20A3.pdf"}, {"name": "CORDOBA POL MUDO N\u00ba3 2023", "category": "mapas-escolares", "value": 1010, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/CORDOBA%20POL%20MUDO%20N%C2%BA3%202023.pdf"}, {"name": "ARG CLIMAS 2025 A4", "category": "mapas-escolares", "value": 968, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/ARG%20CLIMAS%202025A4.pdf"}, {"name": "Mapa Argentina Bicontinental QGIS", "category": "sig250", "value": 903, "url": "https://www.ign.gob.ar/archivos/sig250/mapabase/Mapa_Argentina_Bicontinental_QGIS.zip"}, {"name": "ARG-BICO-N\u00ba3 2016", "category": "mapas-escolares", "value": 885, "url": "https://www.ign.gob.ar/descargas/mapas_mudos/ZIP/ARG-BICO-N%C2%BA3_2016.zip"}, {"name": "ASIA 2025 A4", "category": "mapas-escolares", "value": 796, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/ASIA%202025%20A4.pdf"}, {"name": "SANTA FE POL MUDO N\u00ba3 2023", "category": "mapas-escolares", "value": 742, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/SANTA%20FE%20POL%20MUDO%20N%C2%BA3%202023.pdf"}, {"name": "ARG DEMOGRAFICO 2025 A4", "category": "mapas-escolares", "value": 738, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/ARG%20DEMOGRAFICO%202025%20A4.pdf"}, {"name": "BUENOS AIRES FISICO WEB 2017", "category": "mapas-escolares", "value": 689, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/BUENOS%20AIRES%20FISICO%20WEB%202017.pdf"}, {"name": "ANTARTIDA 2025 A4", "category": "mapas-escolares", "value": 667, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/ANTARTIDA%202025%20A4.pdf"}, {"name": "OCEANIA 2025 A4", "category": "mapas-escolares", "value": 605, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/OCEANIA%202025%20A4.pdf"}, {"name": "CABA POL MUDO N\u00ba3 2023", "category": "mapas-escolares", "value": 577, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/CABA%20POL%20MUDO%20N%C2%BA3%202023.pdf"}, {"name": "SALTA POL MUDO N\u00ba3 2023", "category": "mapas-escolares", "value": 573, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/SALTA%20POL%20MUDO%20N%C2%BA3%202023.pdf"}, {"name": "TUCUMAN POL MUDO N\u00ba3 2023", "category": "mapas-escolares", "value": 524, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/TUCUMAN%20POL%20MUDO%20N%C2%BA3%202023.pdf"}, {"name": "ENTRE RIOS POL MUDO N\u00ba3 2023", "category": "mapas-escolares", "value": 506, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/ENTRE%20RIOS%20POL%20MUDO%20N%C2%BA3%202023.pdf"}, {"name": "Mapa Argentina Continental QGIS", "category": "sig250", "value": 496, "url": "https://www.ign.gob.ar/archivos/sig250/mapabase/Mapa_Argentina_Continental_QGIS.zip"}, {"name": "CORDOBA FISICO WEB 2017", "category": "mapas-escolares", "value": 465, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/CORDOBA%20FISICO%20WEB%202017.pdf"}, {"name": "ARG BICO SATELITAL A4 2021", "category": "mapas-escolares", "value": 451, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/ARG%20BICO%20SATELITAL%20A4%202021.pdf"}, {"name": "ARG VIAL 2025 A4", "category": "mapas-escolares", "value": 443, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/ARG%20VIAL%202025%20A4.pdf"}, {"name": "ANTARTIDA N\u00ba3 mudo 2023", "category": "mapas-escolares", "value": 438, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/ANTARTIDA%20N%C2%BA3%20mudo%202023.pdf"}, {"name": "sistemas informacion geografica nivel ii qgis 1", "category": "cccg", "value": 429, "url": "https://www.ign.gob.ar/descargas/cccg/sistemas_informacion_geografica_nivel_ii_qgis_1.pdf"}, {"name": "ARG ECORREGIONES 2025 A4", "category": "mapas-escolares", "value": 428, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/ARG%20ECORREGIONES%202025%20A4.pdf"}, {"name": "MISIONES POL MUDO N\u00ba3 2023", "category": "mapas-escolares", "value": 423, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/MISIONES%20POL%20MUDO%20N%C2%BA3%202023.pdf"}, {"name": "CORDOBA POLITICO WEB 2017", "category": "mapas-escolares", "value": 422, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/CORDOBA%20POLITICO%20WEB%202017.pdf"}, {"name": "NEUQUEN POL MUDO N\u00ba3 2023", "category": "mapas-escolares", "value": 410, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/NEUQUEN%20POL%20MUDO%20N%C2%BA3%202023.pdf"}, {"name": "ARG COMUNIDADES INDIGENAS 2025 A4", "category": "mapas-escolares", "value": 394, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/ARG%20COMUNIDADES%20INDIGENAS%202025%20A4.pdf"}, {"name": "CORRIENTES POL MUDO N\u00ba3 2023", "category": "mapas-escolares", "value": 385, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/CORRIENTES%20POL%20MUDO%20N%C2%BA3%202023.pdf"}, {"name": "GBA POL MUDO N\u00ba3 2023", "category": "mapas-escolares", "value": 385, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/GBA%20POL%20MUDO%20N%C2%BA3%202023.pdf"}, {"name": "MENDOZA POLITICO WEB 2017", "category": "mapas-escolares", "value": 379, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/MENDOZA%20POLITICO%20WEB%202017.pdf"}, {"name": "ARG AMENAZAS 2025 A4", "category": "mapas-escolares", "value": 376, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/ARG%20AMENAZAS%202025%20A4.pdf"}, {"name": "CHUBUT POL MUDO N\u00ba3 2023", "category": "mapas-escolares", "value": 373, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/CHUBUT%20POL%20MUDO%20N%C2%BA3%202023.pdf"}, {"name": "MODULO1-BLOQUE1", "category": "cartografia", "value": 370, "url": "https://www.ign.gob.ar/archivos/cartografia/MODULO1-BLOQUE1.pdf"}, {"name": "CABA POLITICO WEB 2017", "category": "mapas-escolares", "value": 363, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/CABA%20POLITICO%20WEB%202017.pdf"}, {"name": "SAN JUAN POL MUDO N\u00ba3 2023", "category": "mapas-escolares", "value": 359, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/SAN%20JUAN%20POL%20MUDO%20N%C2%BA3%202023.pdf"}, {"name": "ARG CUENCAS HIDROGRAFICAS 2025 A4", "category": "mapas-escolares", "value": 357, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/ARG%20CUENCAS%20HIDROGRAFICAS%202025%20A4.pdf"}, {"name": "MENDOZA FISICO WEB 2017", "category": "mapas-escolares", "value": 356, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/MENDOZA%20FISICO%20WEB%202017.pdf"}, {"name": "HUSOS HORARIOS 2025 A4", "category": "mapas-escolares", "value": 348, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/HUSOS%20HORARIOS%202025%20A4.pdf"}, {"name": "SANTA FE POLITICO WEB 2017", "category": "mapas-escolares", "value": 348, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/SANTA%20FE%20POLITICO%20WEB%202017.pdf"}, {"name": "Mapa Argentina Bicontinental ArcGIS", "category": "sig250", "value": 346, "url": "https://www.ign.gob.ar/archivos/sig250/mapabase/Mapa_Argentina_Bicontinental_ArcGIS.zip"}, {"name": "CATAMARCA POL MUDO N\u00ba3 2023", "category": "mapas-escolares", "value": 336, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/CATAMARCA%20POL%20MUDO%20N%C2%BA3%202023.pdf"}, {"name": "SANTA CRUZ POL MUDO N\u00ba3 2023", "category": "mapas-escolares", "value": 323, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/SANTA%20CRUZ%20POL%20MUDO%20N%C2%BA3%202023.pdf"}, {"name": "MALVINAS SATELITAL WEB 2017", "category": "mapas-escolares", "value": 314, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/MALVINAS%20SATELITAL%20WEB%202017.pdf"}, {"name": "procesamiento digital imagenes satelitales", "category": "cccg", "value": 297, "url": "https://www.ign.gob.ar/descargas/cccg/procesamiento_digital_imagenes_satelitales.pdf"}, {"name": "ARG SISMICO 2025 A4", "category": "mapas-escolares", "value": 291, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/ARG%20SISMICO%202025%20A4.pdf"}, {"name": "RIO NEGRO POL MUDO N\u00ba3 2023", "category": "mapas-escolares", "value": 288, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/RIO%20NEGRO%20POL%20MUDO%20N%C2%BA3%202023.pdf"}, {"name": "SAN LUIS POL MUDO N\u00ba3 2023", "category": "mapas-escolares", "value": 287, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/SAN%20LUIS%20POL%20MUDO%20N%C2%BA3%202023.pdf"}, {"name": "JUJUY POL MUDO N\u00ba3 2023", "category": "mapas-escolares", "value": 286, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/JUJUY%20POL%20MUDO%20N%C2%BA3%202023.pdf"}, {"name": "utilitarios", "category": "geodesia", "value": 279, "url": "https://www.ign.gob.ar/archivos/ramsac/utilitarios.zip"}, {"name": "infraestructura datos espaciales nivel i", "category": "cccg", "value": 272, "url": "https://www.ign.gob.ar/descargas/cccg/infraestructura_datos_espaciales_nivel_i.pdf"}, {"name": "GBA POLITICO WEB 2017", "category": "mapas-escolares", "value": 268, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/GBA%20POLITICO%20WEB%202017.pdf"}, {"name": "ARG TURISTICO 2025 A4", "category": "mapas-escolares", "value": 267, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/ARG%20TURISTICO%202025%20A4.pdf"}, {"name": "LA RIOJA POL MUDO N\u00ba3 2023", "category": "mapas-escolares", "value": 267, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/LA%20RIOJA%20POL%20MUDO%20N%C2%BA3%202023.pdf"}, {"name": "SANTA FE FISICO WEB 2017", "category": "mapas-escolares", "value": 260, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/SANTA%20FE%20FISICO%20WEB%202017.pdf"}, {"name": "sistemas informacion geografica nivel iii qgis", "category": "cccg", "value": 259, "url": "https://www.ign.gob.ar/descargas/cccg/sistemas_informacion_geografica_nivel_iii_qgis.pdf"}, {"name": "TUCUMAN FISICO WEB 2017", "category": "mapas-escolares", "value": 254, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/TUCUMAN%20FISICO%20WEB%202017.pdf"}, {"name": "CHACO POL MUDO N\u00ba3 2023", "category": "mapas-escolares", "value": 252, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/CHACO%20POL%20MUDO%20N%C2%BA3%202023.pdf"}, {"name": "ENTRE RIOS POLITICO WEB 2017", "category": "mapas-escolares", "value": 251, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/ENTRE%20RIOS%20POLITICO%20WEB%202017.pdf"}, {"name": "SANTIAGO DEL ESTERO POL MUDO N\u00ba3 2023", "category": "mapas-escolares", "value": 241, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/SANTIAGO%20DEL%20ESTERO%20POL%20MUDO%20N%C2%BA3%202023.pdf"}, {"name": "TUCUMAN POLITICO WEB 2017", "category": "mapas-escolares", "value": 238, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/TUCUMAN%20POLITICO%20WEB%202017.pdf"}, {"name": "ISLA GRANDE POL MUDO N\u00ba3 2023", "category": "mapas-escolares", "value": 225, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/ISLA%20GRANDE%20POL%20MUDO%20N%C2%BA3_2023.pdf"}, {"name": "NEUQUEN POLITICOWEB 2017", "category": "mapas-escolares", "value": 224, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/NEUQUEN%20POLITICOWEB%202017.pdf"}, {"name": "SALTA FISICO WEB 2017", "category": "mapas-escolares", "value": 224, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/SALTA%20FISICO%20WEB%202017.pdf"}, {"name": "MISIONES POLITICO WEB 2023", "category": "mapas-escolares", "value": 223, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/MISIONES%20POLITICO%20WEB%202023.pdf"}, {"name": "LA PAMPA POL MUDO N\u00ba3 2023", "category": "mapas-escolares", "value": 219, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/LA%20PAMPA%20POL%20MUDO%20N%C2%BA3%202023.pdf"}, {"name": "SALTA POLITICO WEB 2017", "category": "mapas-escolares", "value": 217, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/SALTA%20POLITICO%20WEB%202017.pdf"}, {"name": "CORRIENTES POLITICO WEB 2017", "category": "mapas-escolares", "value": 214, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/CORRIENTES%20POLITICO%20WEB%202017.pdf"}, {"name": "PCIA TDF N\u00ba3 mudo 2023", "category": "mapas-escolares", "value": 206, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/PCIA%20TDF%20N%C2%BA3%20mudo%202023.pdf"}, {"name": "FORMOSA POL MUDO N\u00ba3 2023", "category": "mapas-escolares", "value": 204, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/FORMOSA%20POL%20MUDO%20N%C2%BA3%202023.pdf"}, {"name": "BUENOS AIRES SATELITAL WEB 2017", "category": "mapas-escolares", "value": 201, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/BUENOS%20AIRES%20SATELITAL%20WEB%202017.pdf"}, {"name": "SAN JUAN FISICO WEB 2017", "category": "mapas-escolares", "value": 199, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/SAN%20JUAN%20FISICO%20WEB%202017.pdf"}, {"name": "PCIA TDF FISICO A4 2021", "category": "mapas-escolares", "value": 197, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/PCIA%20TDF%20FISICO%20A4%202021.pdf"}, {"name": "ISLA GRANDE FISICO POLITICO WEB 2017", "category": "mapas-escolares", "value": 196, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/ISLA%20GRANDE%20FISICO%20POLITICO%20WEB%202017.pdf"}, {"name": "provincia", "category": "capas-sig", "value": 194, "url": "https://www.ign.gob.ar/capas-sig/metadata/provincia.pdf"}, {"name": "ENTRE RIOS FISICO WEB 2017", "category": "mapas-escolares", "value": 186, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/ENTRE%20RIOS%20FISICO%20WEB%202017.pdf"}, {"name": "SAN JUAN POLITICO WEB 2017", "category": "mapas-escolares", "value": 174, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/SAN%20JUAN%20POLITICO%20WEB%202017.pdf"}, {"name": "CATAMARCA POLITICO WEB 2017", "category": "mapas-escolares", "value": 171, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/CATAMARCA%20POLITICO%20WEB%202017.pdf"}, {"name": "JUJUY POLITICO WEB 2017", "category": "mapas-escolares", "value": 169, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/JUJUY%20POLITICO%20WEB%202017.pdf"}, {"name": "CATAMARCA FISICO WEB 2017", "category": "mapas-escolares", "value": 164, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/CATAMARCA%20FISICO%20WEB%202017.pdf"}, {"name": "RIO NEGRO POLITICO WEB 2017", "category": "mapas-escolares", "value": 163, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/RIO%20NEGRO%20POLITICO%20WEB%202017.pdf"}, {"name": "RIO NEGRO FISICO WEB 2017", "category": "mapas-escolares", "value": 161, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/RIO%20NEGRO%20FISICO%20WEB%202017.pdf"}, {"name": "CHACO POLITICO WEB 2017", "category": "mapas-escolares", "value": 159, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/CHACO%20POLITICO%20WEB%202017.pdf"}, {"name": "SANTIAGO DEL ESTERO POLITICO WEB 2017", "category": "mapas-escolares", "value": 158, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/SANTIAGO%20DEL%20ESTERO%20POLITICO%20WEB%202017.pdf"}, {"name": "MISIONES FISICO WEB 2017", "category": "mapas-escolares", "value": 157, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/MISIONES%20FISICO%20WEB%202017.pdf"}, {"name": "NEUQUEN FISICO WEB 2017", "category": "mapas-escolares", "value": 155, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/NEUQUEN%20FISICO%20WEB%202017.pdf"}, {"name": "SANTA CRUZ POLITICO WEB 2017", "category": "mapas-escolares", "value": 148, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/SANTA%20CRUZ%20POLITICO%20WEB%202017.pdf"}, {"name": "Mapa Argentina Continental ArcGIS", "category": "sig250", "value": 147, "url": "https://www.ign.gob.ar/archivos/sig250/mapabase/Mapa_Argentina_Continental_ArcGIS.zip"}, {"name": "Informe MDE-Ar v2.1 30m", "category": "geodesia", "value": 144, "url": "https://www.ign.gob.ar/archivos/Informe_MDE-Ar_v2.1_30m.pdf"}, {"name": "CHUBUT FISICO WEB 2017", "category": "mapas-escolares", "value": 140, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/CHUBUT%20FISICO%20WEB%202017.pdf"}, {"name": "LA RIOJA POLITICO WEB 2017", "category": "mapas-escolares", "value": 139, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/LA%20RIOJA%20POLITICO%20WEB%202017.pdf"}, {"name": "CHUBUT POLITICO WEB 2017", "category": "mapas-escolares", "value": 136, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/CHUBUT%20POLITICO%20WEB%202017.pdf"}, {"name": "Instrucciones-y-licencia-de-uso Bicontinental QGIS", "category": "sig250", "value": 131, "url": "https://www.ign.gob.ar/archivos/sig250/Instrucciones-y-licencia-de-uso_Bicontinental_QGIS.pdf"}, {"name": "manual de signos cartograficos 2010", "category": "cartografia", "value": 131, "url": "https://www.ign.gob.ar/archivos/cartografia/manual_de_signos_cartograficos_2010.pdf"}, {"name": "JUJUY FISICO WEB 2017", "category": "mapas-escolares", "value": 130, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/JUJUY%20FISICO%20WEB%202017.pdf"}, {"name": "CORRIENTES FISICO WEB 2017", "category": "mapas-escolares", "value": 128, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/CORRIENTES%20FISICO%20WEB%202017.pdf"}, {"name": "LAPAMPA POLITICO WEB 2017", "category": "mapas-escolares", "value": 126, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/LAPAMPA%20POLITICO%20WEB%202017.pdf"}, {"name": "SANTA CRUZ FISICO WEB 2017", "category": "mapas-escolares", "value": 126, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/SANTA%20CRUZ%20FISICO%20WEB%202017.pdf"}, {"name": "Islas Malvinas - Toponimia", "category": "Otras Categorías", "value": 123, "url": "https://www.ign.gob.ar/descargas/Islas%20Malvinas%20-%20Toponimia.pdf"}, {"name": "LA RIOJA FISICO WEB 2017", "category": "mapas-escolares", "value": 117, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/LA%20RIOJA%20FISICO%20WEB%20%202017.pdf"}, {"name": "Instructivo bajada datos RAMSAC", "category": "geodesia", "value": 116, "url": "https://www.ign.gob.ar/archivos/ramsac/Instructivo_bajada_datos_RAMSAC.pdf"}, {"name": "diseno cartografico QGIS 2025", "category": "cccg", "value": 116, "url": "https://www.ign.gob.ar/descargas/cccg/diseno_cartografico_QGIS_2025.pdf"}, {"name": "programa curso arcgis 1", "category": "cccg", "value": 114, "url": "https://www.ign.gob.ar/archivos/cccg/programa_curso_arcgis_1.pdf"}, {"name": "SAN LUIS POLITICO WEB 2017", "category": "mapas-escolares", "value": 113, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/SAN%20LUIS%20POLITICO%20WEB%202017.pdf"}, {"name": "CHACO FISICO WEB 2017", "category": "mapas-escolares", "value": 110, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/CHACO%20FISICO%20WEB%202017.pdf"}, {"name": "RAGA", "category": "geodesia", "value": 109, "url": "https://www.ign.gob.ar/archivos/geodesia/RAGA.xls"}, {"name": "CABA SATELITAL WEB 2017", "category": "mapas-escolares", "value": 101, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/CABA%20SATELITAL%20WEB%202017.pdf"}, {"name": "FORMOSA FISICO WEB 2017", "category": "mapas-escolares", "value": 101, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/FORMOSA%20FISICO%20WEB%202017.pdf"}, {"name": "SANTIAGO DEL ESTERO FISICO WEB 2017", "category": "mapas-escolares", "value": 101, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/SANTIAGO%20DEL%20ESTERO%20FISICO%20WEB%202017.pdf"}, {"name": "CABA FISICO WEB 2017", "category": "mapas-escolares", "value": 97, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/CABA%20FISICO%20WEB%202017.pdf"}, {"name": "doscientas millas sector antartico", "category": "capas-sig", "value": 97, "url": "https://www.ign.gob.ar/capas-sig/metadata/doscientas_millas_sector_antartico.pdf"}, {"name": "PCIA TDF POLITICO A4 2021", "category": "mapas-escolares", "value": 96, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/PCIA%20TDF%20POLITICO%20A4%202021%20.pdf"}, {"name": "geodesia satelital gps programa cccg 2025", "category": "cccg", "value": 96, "url": "https://www.ign.gob.ar/descargas/cccg/geodesia_satelital_gps_programa_cccg_2025.pdf"}, {"name": "LAPAMPA FISICO WEB 2017", "category": "mapas-escolares", "value": 91, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/LAPAMPA%20FISICO%20WEB%202017.pdf"}, {"name": "SAN LUIS FISICO WEB 2017", "category": "mapas-escolares", "value": 90, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/SAN%20LUIS%20FISICO%20WEB%202017.pdf"}, {"name": "CORDOBA SATELITAL WEB 2017", "category": "mapas-escolares", "value": 89, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/CORDOBA%20SATELITAL%20WEB%202017.pdf"}, {"name": "SALTA SATELITAL WEB 2017", "category": "mapas-escolares", "value": 89, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/SALTA%20SATELITAL%20WEB%202017.pdf"}, {"name": "FORMOSA POLITICO WEB 2017", "category": "mapas-escolares", "value": 88, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/FORMOSA%20POLITICO%20WEB%202017.pdf"}, {"name": "municipio", "category": "capas-sig", "value": 88, "url": "https://www.ign.gob.ar/capas-sig/metadata/municipio.pdf"}, {"name": "GBA FISICO WEB 2017", "category": "mapas-escolares", "value": 87, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/GBA%20FISICO%20WEB%202017.pdf"}, {"name": "NtripGNSSInternetRadioWindows", "category": "geodesia", "value": 87, "url": "https://www.ign.gob.ar/root_ftp/NTRIP/software/NtripGNSSInternetRadioWindows.exe"}, {"name": "Informe supercies de Argentina", "category": "Otras Categorías", "value": 82, "url": "https://www.ign.gob.ar/descargas/geoespacial/Informe_supercies_de_Argentina.pdf"}, {"name": "area protegida", "category": "capas-sig", "value": 82, "url": "https://www.ign.gob.ar/capas-sig/metadata/area_protegida.pdf"}, {"name": "MENDOZA SATELITAL WEB 2017", "category": "mapas-escolares", "value": 80, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/MENDOZA%20SATELITAL%20WEB%202017.pdf"}, {"name": "Instrucciones-y-licencia-de-uso Bicontinental ArcGIS", "category": "sig250", "value": 79, "url": "https://www.ign.gob.ar/archivos/sig250/Instrucciones-y-licencia-de-uso_Bicontinental_ArcGIS.pdf"}, {"name": "PCIA TDF SATELITAL A4 2021", "category": "mapas-escolares", "value": 79, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/PCIA%20TDF%20SATELITAL%20A4%202021.pdf"}, {"name": "pais", "category": "capas-sig", "value": 77, "url": "https://www.ign.gob.ar/capas-sig/metadata/pais.pdf"}, {"name": "JUJUY SATELITAL WEB 2017", "category": "mapas-escolares", "value": 75, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/JUJUY%20SATELITAL%20WEB%202017.pdf"}, {"name": "SANTA FE SATELITAL WEB 2017", "category": "mapas-escolares", "value": 75, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/SANTA%20FE%20SATELITAL%20WEB%202017.pdf"}, {"name": "TUCUMAN SATELITAL WEB 2017", "category": "mapas-escolares", "value": 75, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/TUCUMAN%20SATELITAL%20WEB%202017.pdf"}, {"name": "CATAMARCA SATELITAL WEB 2017", "category": "mapas-escolares", "value": 74, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/CATAMARCA%20SATELITAL%20WEB%202017.pdf"}, {"name": "Instrucciones-y-licencia-de-uso Continental QGIS", "category": "sig250", "value": 66, "url": "https://www.ign.gob.ar/archivos/sig250/Instrucciones-y-licencia-de-uso_Continental_QGIS.pdf"}, {"name": "NEUQUEN SATELITAL WEB 2017", "category": "mapas-escolares", "value": 65, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/NEUQUEN%20SATELITAL%20WEB%202017.pdf"}, {"name": "ejemplo", "category": "capas-sig", "value": 65, "url": "https://www.ign.gob.ar/capas-sig/metadata/ejemplo.pdf"}, {"name": "linea de limite 070112", "category": "capas-sig", "value": 65, "url": "https://www.ign.gob.ar/capas-sig/metadata/linea_de_limite_070112.pdf"}, {"name": "red vial nacional", "category": "capas-sig", "value": 62, "url": "https://www.ign.gob.ar/capas-sig/metadata/red_vial_nacional.pdf"}, {"name": "ISLA GRANDE SATELITAL WEB 2017", "category": "mapas-escolares", "value": 61, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/ISLA%20GRANDE%20SATELITAL%20WEB%202017.pdf"}, {"name": "RIO NEGRO SATELITAL WEB 2017", "category": "mapas-escolares", "value": 61, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/RIO%20NEGRO%20SATELITAL%20WEB%202017.pdf"}, {"name": "SAN JUAN SATELITAL WEB 2017", "category": "mapas-escolares", "value": 58, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/SAN%20JUAN%20SATELITAL%20WEB%202017.pdf"}, {"name": "CORRIENTES SATELITAL WEB 2017", "category": "mapas-escolares", "value": 56, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/CORRIENTES%20SATELITAL%20WEB%202017.pdf"}, {"name": "MISIONES SATELITAL WEB 2017", "category": "mapas-escolares", "value": 56, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/MISIONES%20SATELITAL%20WEB%202017.pdf"}, {"name": "modificaciones al manual de signos cartograficos 2015", "category": "cartografia", "value": 54, "url": "https://www.ign.gob.ar/archivos/cartografia/modificaciones_al_manual_de_signos_cartograficos_2015.pdf"}, {"name": "MODULO1-BLOQUE2", "category": "cartografia", "value": 53, "url": "https://www.ign.gob.ar/archivos/cartografia/MODULO1-BLOQUE2.pdf"}, {"name": "CHUBUT SATELITAL WEB 2017", "category": "mapas-escolares", "value": 52, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/CHUBUT%20SATELITAL%20WEB%202017.pdf"}, {"name": "ENTRE RIOS SATELITAL WEB 2017", "category": "mapas-escolares", "value": 52, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/ENTRE%20RIOS%20SATELITAL%20WEB%202017.pdf"}, {"name": "Esc Islas Malvinas", "category": "mapas-escolares", "value": 52, "url": "https://www.ign.gob.ar/descargas/mapas_mudos/ZIP/Esc%20Islas%20Malvinas.zip"}, {"name": "cartas 100000", "category": "capas-sig", "value": 52, "url": "https://www.ign.gob.ar/capas-sig/metadata/cartas_100000.pdf"}, {"name": "GBA SATELITAL WEB 2017", "category": "mapas-escolares", "value": 50, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/GBA%20SATELITAL%20WEB%202017.pdf"}, {"name": "CHACO SATELITAL WEB 2017", "category": "mapas-escolares", "value": 49, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/CHACO%20SATELITAL%20WEB%202017.pdf"}, {"name": "revista 14 completa versi\u00f3n final", "category": "Otras Categorías", "value": 48, "url": "https://www.ign.gob.ar/descargas/elojodelcondor/revista_14_completa_versi%C3%B3n_final.pdf"}, {"name": "Normativa georreferenciacion de parcelas rurales", "category": "geodesia", "value": 46, "url": "https://www.ign.gob.ar/archivos/geodesia/Normativa_georreferenciacion_de_parcelas_rurales.pdf"}, {"name": "SANTA CRUZ SATELITAL WEB 2017", "category": "mapas-escolares", "value": 45, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/SANTA%20CRUZ%20SATELITAL%20WEB%202017.pdf"}, {"name": "linea de limite 070110", "category": "capas-sig", "value": 45, "url": "https://www.ign.gob.ar/capas-sig/metadata/linea_de_limite_070110.pdf"}, {"name": "Instrucciones-y-licencia-de-uso Continental ArcGIS", "category": "sig250", "value": 43, "url": "https://www.ign.gob.ar/archivos/sig250/Instrucciones-y-licencia-de-uso_Continental_ArcGIS.pdf"}, {"name": "EspecificacionesTecnicas", "category": "geodesia", "value": 40, "url": "https://www.ign.gob.ar/descargas/geodesia/EspecificacionesTecnicas.pdf"}, {"name": "FORMOSA SATELITAL WEB 2017", "category": "mapas-escolares", "value": 38, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/FORMOSA%20SATELITAL%20WEB%202017.pdf"}, {"name": "parametros transformacion", "category": "geodesia", "value": 38, "url": "https://www.ign.gob.ar/descargas/geodesia/POSGAR94/parametros_transformacion.pdf"}, {"name": "LAPAMPA SATELITAL WEB 2017", "category": "mapas-escolares", "value": 36, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/LAPAMPA%20SATELITAL%20WEB%202017.pdf"}, {"name": "MODULO4-BLOQUE2b", "category": "cartografia", "value": 34, "url": "https://www.ign.gob.ar/archivos/cartografia/MODULO4-BLOQUE2b.pdf"}, {"name": "LA RIOJA SATELITAL WEB 2017", "category": "mapas-escolares", "value": 32, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/LA%20RIOJA%20SATELITAL%20WEB%202017.pdf"}, {"name": "linea de limite FA004", "category": "capas-sig", "value": 32, "url": "https://www.ign.gob.ar/capas-sig/metadata/linea_de_limite_FA004.pdf"}, {"name": "Ley 22.963 A\u00f1o 1983", "category": "Otras Categorías", "value": 31, "url": "https://www.ign.gob.ar/descargas/Marco-Legal/Ley_22.963_A%C3%B1o_1983.pdf"}, {"name": "SANTIAGO DEL ESTERO SATELITAL WEB 2017", "category": "mapas-escolares", "value": 31, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/SANTIAGO%20DEL%20ESTERO%20SATELITAL%20WEB%202017.pdf"}, {"name": "formato series de tiempo JSON", "category": "geodesia", "value": 30, "url": "https://www.ign.gob.ar/descargas/geodesia/formato_series_de_tiempo_JSON.pdf"}, {"name": "monumentacion de estaciones GNSS final", "category": "geodesia", "value": 30, "url": "https://www.ign.gob.ar/descargas/geodesia/monumentacion_de_estaciones_GNSS_final.pdf"}, {"name": "MODULO4-BLOQUE1", "category": "cartografia", "value": 29, "url": "https://www.ign.gob.ar/archivos/cartografia/MODULO4-BLOQUE1.pdf"}, {"name": "red vial provincial", "category": "capas-sig", "value": 29, "url": "https://www.ign.gob.ar/capas-sig/metadata/red_vial_provincial.pdf"}, {"name": "nivelacion topografica", "category": "capas-sig", "value": 29, "url": "https://www.ign.gob.ar/capas-sig/metadata/nivelacion_topografica.pdf"}, {"name": "Ley 24943", "category": "Otras Categorías", "value": 28, "url": "https://www.ign.gob.ar/descargas/Marco-Legal/Ley%2024943.pdf"}, {"name": "Informe tecnico PPP-Ar", "category": "geodesia", "value": 28, "url": "https://www.ign.gob.ar/archivos/ppp/Informe_tecnico_PPP-Ar.pdf"}, {"name": "lineas de aguas continentales BH020", "category": "capas-sig", "value": 28, "url": "https://www.ign.gob.ar/capas-sig/metadata/lineas_de_aguas_continentales_BH020.pdf"}, {"name": "Instructivo compresion descompresion RINEX", "category": "geodesia", "value": 27, "url": "https://www.ign.gob.ar/archivos/ppp/Instructivo_compresion_descompresion_RINEX.pdf"}, {"name": "MODULO2-BLOQUE1", "category": "cartografia", "value": 27, "url": "https://www.ign.gob.ar/archivos/cartografia/MODULO2-BLOQUE1.pdf"}, {"name": "linea de limite 070114", "category": "capas-sig", "value": 27, "url": "https://www.ign.gob.ar/capas-sig/metadata/linea_de_limite_070114.pdf"}, {"name": "SAN LUIS SATELITAL WEB 2017", "category": "mapas-escolares", "value": 26, "url": "https://www.ign.gob.ar/gallery-app/mapas-escolares-202307/download/SAN%20LUIS%20SATELITAL%20WEB%202017.pdf"}, {"name": "red vial terciaria", "category": "capas-sig", "value": 26, "url": "https://www.ign.gob.ar/capas-sig/metadata/red_vial_terciaria.pdf"}, {"name": "puntos de aguas continentales 041101", "category": "capas-sig", "value": 25, "url": "https://www.ign.gob.ar/capas-sig/metadata/puntos_de_aguas_continentales_041101.pdf"}, {"name": "normas generales abreviaturas", "category": "cartografia", "value": 24, "url": "https://www.ign.gob.ar/archivos/cartografia/normas_generales_abreviaturas.pdf"}, {"name": "cartas 250000", "category": "capas-sig", "value": 24, "url": "https://www.ign.gob.ar/capas-sig/metadata/cartas_250000.pdf"}, {"name": "zona de frontera", "category": "capas-sig", "value": 24, "url": "https://www.ign.gob.ar/capas-sig/metadata/zona_de_frontera.pdf"}, {"name": "GEGN.2 2023 116 CRP116", "category": "Otras Categorías", "value": 23, "url": "https://www.ign.gob.ar/unsd/ungegn/sessions/3rd_session_2023/documents/GEGN.2_2023_116_CRP116.pdf"}, {"name": "2016 Modelo de Geoide Gravim\u00e9trico GEOIDEAR16", "category": "geodesia", "value": 23, "url": "https://www.ign.gob.ar/descargas/geodesia/2016_Modelo_de_Geoide_Gravim%C3%A9trico_GEOIDEAR16.pdf"}, {"name": "mar territorial argentino", "category": "capas-sig", "value": 23, "url": "https://www.ign.gob.ar/capas-sig/metadata/mar_territorial_argentino.pdf"}, {"name": "MODULO3-BLOQUE1", "category": "cartografia", "value": 22, "url": "https://www.ign.gob.ar/archivos/cartografia/MODULO3-BLOQUE1.pdf"}, {"name": "Instructivo GeoCalc para aplicar parametros", "category": "geodesia", "value": 20, "url": "https://www.ign.gob.ar/posgar07_pg_web/documentos/Instructivo_GeoCalc_para_aplicar_parametros.pdf"}, {"name": "Plan Estrat\u00e9gico 26-29", "category": "Otras Categorías", "value": 20, "url": "https://www.ign.gob.ar/descargas/datos-abiertos/Plan_Estrat%C3%A9gico_26-29.pdf"}, {"name": "actividad agropecuaria a", "category": "capas-sig", "value": 20, "url": "https://www.ign.gob.ar/capas-sig/metadata/actividad_agropecuaria_a.pdf"}, {"name": "zona contigua argentina", "category": "capas-sig", "value": 20, "url": "https://www.ign.gob.ar/capas-sig/metadata/zona_contigua_argentina.pdf"}, {"name": "RequisitosInstalacion", "category": "geodesia", "value": 19, "url": "https://www.ign.gob.ar/descargas/geodesia/RequisitosInstalacion.pdf"}, {"name": "areas de fabricacion y procesamiento AC070", "category": "capas-sig", "value": 19, "url": "https://www.ign.gob.ar/capas-sig/areas_de_fabricacion_y_procesamiento_AC070.pdf"}, {"name": "INSERT ODC 14 ok", "category": "Otras Categorías", "value": 18, "url": "https://www.ign.gob.ar/descargas/elojodelcondor/INSERT_ODC_14_ok.pdf"}, {"name": "vegetacion arbustiva EB015", "category": "capas-sig", "value": 18, "url": "https://www.ign.gob.ar/capas-sig/metadata/vegetacion_arbustiva_EB015.pdf"}, {"name": "Parametros POSGAR07", "category": "geodesia", "value": 17, "url": "https://www.ign.gob.ar/posgar07_pg_web/documentos/Parametros_POSGAR07.pdf"}, {"name": "hitos internacionales", "category": "capas-sig", "value": 17, "url": "https://www.ign.gob.ar/capas-sig/metadata/hitos_internacionales.pdf"}, {"name": "plataforma continental", "category": "capas-sig", "value": 17, "url": "https://www.ign.gob.ar/capas-sig/metadata/plataforma_continental.pdf"}, {"name": "red provincial", "category": "capas-sig", "value": 17, "url": "https://www.ign.gob.ar/capas-sig/metadata/red_provincial.pdf"}, {"name": "Survey Pro Spectra", "category": "geodesia", "value": 16, "url": "https://www.ign.gob.ar/descargas/Ramsac-ntrip/Survey_Pro_Spectra.pdf"}, {"name": "MODULO3-BLOQUE2", "category": "cartografia", "value": 16, "url": "https://www.ign.gob.ar/archivos/cartografia/MODULO3-BLOQUE2.pdf"}, {"name": "MODULO4-BLOQUE2a", "category": "cartografia", "value": 16, "url": "https://www.ign.gob.ar/archivos/cartografia/MODULO4-BLOQUE2a.pdf"}, {"name": "hitos interprovinciales", "category": "capas-sig", "value": 16, "url": "https://www.ign.gob.ar/capas-sig/metadata/hitos_interprovinciales.pdf"}, {"name": "zona economica exclusiva argentina", "category": "capas-sig", "value": 16, "url": "https://www.ign.gob.ar/capas-sig/metadata/zona_economica_exclusiva_argentina.pdf"}, {"name": "nivelacion alta precision", "category": "capas-sig", "value": 16, "url": "https://www.ign.gob.ar/capas-sig/metadata/nivelacion_alta_precision.pdf"}, {"name": "IGN Cordoba 2020", "category": "Otras Categorías", "value": 15, "url": "https://www.ign.gob.ar/mosaicos-provinciales-sentinel2/IGN_Cordoba_2020.zip"}, {"name": "Acta Acuerdo IGN CFC FADA", "category": "geodesia", "value": 15, "url": "https://www.ign.gob.ar/archivos/geodesia/Acta_Acuerdo_IGN_CFC_FADA.pdf"}, {"name": "ServicioNTRIPArgentina2011", "category": "geodesia", "value": 15, "url": "https://www.ign.gob.ar/descargas/geodesia/ServicioNTRIPArgentina2011.pdf"}, {"name": "Disposicion Marco POSGAR 94", "category": "geodesia", "value": 15, "url": "https://www.ign.gob.ar/descargas/geodesia/POSGAR94/Disposicion_Marco_POSGAR_94.pdf"}, {"name": "Informe MDE-Ar v2.0 30m", "category": "geodesia", "value": 15, "url": "https://www.ign.gob.ar/archivos/Informe_MDE-Ar_v2.0_30m.pdf"}, {"name": "MODULO2-BLOQUE2", "category": "cartografia", "value": 15, "url": "https://www.ign.gob.ar/archivos/cartografia/MODULO2-BLOQUE2.pdf"}, {"name": "area de montana", "category": "capas-sig", "value": 15, "url": "https://www.ign.gob.ar/capas-sig/metadata/area_de_montana.pdf"}, {"name": "areas de aguas continentales BH020", "category": "capas-sig", "value": 15, "url": "https://www.ign.gob.ar/capas-sig/metadata/areas_de_aguas_continentales_BH020.pdf"}, {"name": "edafologia barrial barrizal", "category": "capas-sig", "value": 15, "url": "https://www.ign.gob.ar/capas-sig/metadata/edafologia_barrial_barrizal.pdf"}, {"name": "puntos de energia AD030", "category": "capas-sig", "value": 15, "url": "https://www.ign.gob.ar/capas-sig/puntos_de_energia_AD030.pdf"}, {"name": "desinventar hidrometeorologico riesgo", "category": "capas-sig", "value": 15, "url": "https://www.ign.gob.ar/capas-sig/metadata/desinventar_hidrometeorologico_riesgo.pdf"}, {"name": "buenos aires", "category": "Otras Categorías", "value": 14, "url": "https://www.ign.gob.ar/mosaicos-provinciales-sentinel2/2019/buenos_aires.rar"}, {"name": "IGN Buenos Aires 2020", "category": "Otras Categorías", "value": 14, "url": "https://www.ign.gob.ar/mosaicos-provinciales-sentinel2/IGN_Buenos_Aires_2020.zip"}, {"name": "red posgar", "category": "capas-sig", "value": 14, "url": "https://www.ign.gob.ar/capas-sig/metadata/red_posgar.pdf"}, {"name": "sinagir amenazas hidrometeorologicas riesgo", "category": "capas-sig", "value": 14, "url": "https://www.ign.gob.ar/capas-sig/metadata/sinagir_amenazas_hidrometeorologicas_riesgo.pdf"}, {"name": "Instructivo para utilizarGNSS Internet Radio", "category": "geodesia", "value": 13, "url": "https://www.ign.gob.ar/descargas/Ramsac-ntrip/Instructivo_para_utilizarGNSS_Internet_Radio.pdf"}, {"name": "Trimble Recon", "category": "geodesia", "value": 13, "url": "https://www.ign.gob.ar/descargas/Ramsac-ntrip/Trimble_Recon.pdf"}, {"name": "cuencas cohife", "category": "capas-sig", "value": 13, "url": "https://www.ign.gob.ar/capas-sig/metadata/cuencas_cohife.pdf"}, {"name": "desinventar biologico riesgo", "category": "capas-sig", "value": 13, "url": "https://www.ign.gob.ar/capas-sig/metadata/desinventar_biologico_riesgo.pdf"}, {"name": "principios y directrices para la definicion de NG", "category": "Otras Categorías", "value": 12, "url": "https://www.ign.gob.ar/archivos/geografia/principios_y_directrices_para_la_definicion_de_NG.pdf"}, {"name": "RAGA new", "category": "geodesia", "value": 12, "url": "https://www.ign.gob.ar/archivos/geodesia/RAGA_new.xls"}, {"name": "Trimble Access", "category": "geodesia", "value": 12, "url": "https://www.ign.gob.ar/descargas/Ramsac-ntrip/Trimble_Access.pdf"}, {"name": "Manual VEL-Ar v2.0", "category": "geodesia", "value": 12, "url": "https://www.ign.gob.ar/archivos/velar/Manual_VEL-Ar_v2.0.pdf"}, {"name": "Ojo del Condor 02", "category": "Otras Categorías", "value": 12, "url": "https://www.ign.gob.ar/descargas/elojodelcondor/Ojo_del_Condor_02.pdf"}, {"name": "Informe de gesti\u00f3n 2024", "category": "Otras Categorías", "value": 12, "url": "https://www.ign.gob.ar/descargas/datos-abiertos/Informe_de_gesti%C3%B3n_2024.pdf"}, {"name": "ramsac", "category": "capas-sig", "value": 12, "url": "https://www.ign.gob.ar/capas-sig/metadata/ramsac.pdf"}, {"name": "mendoza", "category": "Otras Categorías", "value": 11, "url": "https://www.ign.gob.ar/mosaicos-provinciales-sentinel2/2019/mendoza.rar"}, {"name": "BACARA 20151005", "category": "geodesia", "value": 11, "url": "https://www.ign.gob.ar/archivos/geodesia/BACARA_20151005.xls"}, {"name": "notamodelo2025 3", "category": "cccg", "value": 11, "url": "https://www.ign.gob.ar/descargas/cccg/notamodelo2025_3.pdf"}, {"name": "8 riesgo ambiental dengue", "category": "capas-sig", "value": 11, "url": "https://www.ign.gob.ar/capas-sig/metadata/8_riesgo_ambiental_dengue.pdf"}, {"name": "AbreviaturasAprobado26-10-15", "category": "Otras Categorías", "value": 10, "url": "https://www.ign.gob.ar/normas/AbreviaturasAprobado26-10-15.pdf"}, {"name": "2014-09 Jornadas Geociencias RAMSAC", "category": "geodesia", "value": 10, "url": "https://www.ign.gob.ar/descargas/geodesia/2014-09_Jornadas_Geociencias_RAMSAC.pdf"}, {"name": "estructuras operativas y defensivas 090102", "category": "capas-sig", "value": 10, "url": "https://www.ign.gob.ar/capas-sig/metadata/estructuras_operativas_y_defensivas_090102.pdf"}, {"name": "puntos de cruces y enlaces AQ040", "category": "capas-sig", "value": 10, "url": "https://www.ign.gob.ar/capas-sig/metadata/puntos_de_cruces_y_enlaces_AQ040.pdf"}, {"name": "puntos de extraccion AA050", "category": "capas-sig", "value": 10, "url": "https://www.ign.gob.ar/capas-sig/metadata/puntos_de_extraccion_AA050.pdf"}, {"name": "puntos de geomorfologia DB120", "category": "capas-sig", "value": 10, "url": "https://www.ign.gob.ar/capas-sig/metadata/puntos_de_geomorfologia_DB120.pdf"}, {"name": "lineas de estructura asociada ducto subterraneo", "category": "capas-sig", "value": 10, "url": "https://www.ign.gob.ar/capas-sig/lineas_de_estructura_asociada_ducto_subterraneo.pdf"}, {"name": "salta", "category": "Otras Categorías", "value": 9, "url": "https://www.ign.gob.ar/mosaicos-provinciales-sentinel2/2019/salta.rar"}, {"name": "DT10-Petr\u00f3leo-y-gas-no-convencional", "category": "Otras Categorías", "value": 9, "url": "https://www.ign.gob.ar/wp-content/uploads/2017/07/DT10-Petro%CC%81leo-y-gas-no-convencional.pdf"}, {"name": "Catalogo de Objetos Geograficos Simbolos Multiescala", "category": "Otras Categorías", "value": 9, "url": "https://www.ign.gob.ar/documentos_tecnicos/Catalogo_de_Objetos_Geograficos_Simbolos_Multiescala.pdf"}, {"name": "2010 El Terremoto de Chile y sus Consecuencias Geodesicas en Argentina", "category": "geodesia", "value": 9, "url": "https://www.ign.gob.ar/descargas/geodesia/2010_El_Terremoto_de_Chile_y_sus_Consecuencias_Geodesicas_en_Argentina.pdf"}, {"name": "Topcon TopSurv", "category": "geodesia", "value": 9, "url": "https://www.ign.gob.ar/descargas/Ramsac-ntrip/Topcon_TopSurv.pdf"}, {"name": "Ojo del Condor 01", "category": "Otras Categorías", "value": 9, "url": "https://www.ign.gob.ar/descargas/elojodelcondor/Ojo_del_Condor_01.pdf"}, {"name": "edafologia salina", "category": "capas-sig", "value": 9, "url": "https://www.ign.gob.ar/capas-sig/metadata/edafologia_salina.pdf"}, {"name": "puntos de fabricacion y procesamiento AC000", "category": "capas-sig", "value": 9, "url": "https://www.ign.gob.ar/capas-sig/metadata/puntos_de_fabricacion_y_procesamiento_AC000.pdf"}, {"name": "almacenamiento y logistica a", "category": "capas-sig", "value": 9, "url": "https://www.ign.gob.ar/capas-sig/metadata/almacenamiento_y_logistica_a.pdf"}, {"name": "CAMBIO-CLIMATICO-Y-FINANCIAMIENTO", "category": "Otras Categorías", "value": 8, "url": "https://www.ign.gob.ar/wp-content/uploads/2023/01/CAMBIO-CLIMATICO-Y-FINANCIAMIENTO.pdf"}, {"name": "Carlson SurvCE", "category": "geodesia", "value": 8, "url": "https://www.ign.gob.ar/descargas/Ramsac-ntrip/Carlson_SurvCE.pdf"}, {"name": "Informe MDE-Ar 30m", "category": "geodesia", "value": 8, "url": "https://www.ign.gob.ar/archivos/Informe_MDE-Ar_30m.pdf"}, {"name": "Ojo del Condor 05", "category": "Otras Categorías", "value": 8, "url": "https://www.ign.gob.ar/descargas/elojodelcondor/Ojo_del_Condor_05.pdf"}, {"name": "manual de signos cartograficos", "category": "cartografia", "value": 8, "url": "https://www.ign.gob.ar/descargas/manuales/manual_de_signos_cartograficos.pdf"}, {"name": "catamarca", "category": "Otras Categorías", "value": 7, "url": "https://www.ign.gob.ar/mosaicos-provinciales-sentinel2/2019/catamarca.rar"}, {"name": "jujuy", "category": "Otras Categorías", "value": 7, "url": "https://www.ign.gob.ar/mosaicos-provinciales-sentinel2/2019/jujuy.rar"}, {"name": "Disposicion Marco POSGAR 07", "category": "geodesia", "value": 7, "url": "https://www.ign.gob.ar/posgar07_pg_web/documentos/Disposicion_Marco_POSGAR_07.pdf"}, {"name": "VEL-Ar Windows x64", "category": "geodesia", "value": 7, "url": "https://www.ign.gob.ar/archivos/velar/VEL-Ar_Windows_x64.zip"}, {"name": "Informe MDE-Ar 45m", "category": "geodesia", "value": 7, "url": "https://www.ign.gob.ar/archivos/Informe_MDE-Ar_45m.pdf"}, {"name": "notamodelo2025 4", "category": "cccg", "value": 7, "url": "https://www.ign.gob.ar/descargas/cccg/notamodelo2025_4.pdf"}, {"name": "desinventar fisico quimico riesgo", "category": "capas-sig", "value": 7, "url": "https://www.ign.gob.ar/capas-sig/desinventar_fisico_quimico_riesgo.pdf"}, {"name": "lineas de geomorfologia DB200", "category": "capas-sig", "value": 7, "url": "https://www.ign.gob.ar/capas-sig/metadata/lineas_de_geomorfologia_DB200.pdf"}, {"name": "puntos de fabricacion y procesamiento BH220", "category": "capas-sig", "value": 7, "url": "https://www.ign.gob.ar/capas-sig/metadata/puntos_de_fabricacion_y_procesamiento_BH220.pdf"}, {"name": "puntos de fabricacion y procesamiento AC507", "category": "capas-sig", "value": 7, "url": "https://www.ign.gob.ar/capas-sig/puntos_de_fabricacion_y_procesamiento_AC507.pdf"}, {"name": "puntos de energia AD010", "category": "capas-sig", "value": 7, "url": "https://www.ign.gob.ar/capas-sig/puntos_de_energia_AD010.pdf"}, {"name": "pueblos orginarios 2022", "category": "capas-sig", "value": 7, "url": "https://www.ign.gob.ar/capas-sig/metadata/pueblos_orginarios_2022.pdf"}, {"name": "10 puertos alturas riesgo", "category": "capas-sig", "value": 7, "url": "https://www.ign.gob.ar/capas-sig/metadata/10_puertos_alturas_riesgo.pdf"}, {"name": "segemar remocion masa", "category": "capas-sig", "value": 7, "url": "https://www.ign.gob.ar/capas-sig/metadata/segemar_remocion_masa.pdf"}, {"name": "sinagir amenazas fisico quimicas riesgo", "category": "capas-sig", "value": 7, "url": "https://www.ign.gob.ar/capas-sig/metadata/sinagir_amenazas_fisico_quimicas_riesgo.pdf"}, {"name": "sinagir amenazas geodinamicas riesgo", "category": "capas-sig", "value": 7, "url": "https://www.ign.gob.ar/capas-sig/metadata/sinagir_amenazas_geodinamicas_riesgo.pdf"}, {"name": "smn estaciones meteorologicas", "category": "capas-sig", "value": 7, "url": "https://www.ign.gob.ar/capas-sig/metadata/smn_estaciones_meteorologicas.pdf"}, {"name": "old0275", "category": "Otras Categorías", "value": 6, "url": "https://www.ign.gob.ar/opac-tmpl/Documentos/old0275.pdf"}, {"name": "san juan", "category": "Otras Categorías", "value": 6, "url": "https://www.ign.gob.ar/mosaicos-provinciales-sentinel2/2019/san_juan.rar"}, {"name": "tucuman", "category": "Otras Categorías", "value": 6, "url": "https://www.ign.gob.ar/mosaicos-provinciales-sentinel2/2019/tucuman.rar"}, {"name": "Decreto 253-2018", "category": "Otras Categorías", "value": 6, "url": "https://www.ign.gob.ar/descargas/Marco-Legal/Decreto%20253-2018.pdf"}, {"name": "CABA Ley 3999-2011", "category": "geodesia", "value": 6, "url": "https://www.ign.gob.ar/descargas/geodesia/normativa/CABA_Ley_3999-2011.pdf"}, {"name": "DI-2017-00031297-APN-IGNMD", "category": "geodesia", "value": 6, "url": "https://www.ign.gob.ar/posgar07_pg_web/documentos/DI-2017-00031297-APN-IGNMD.pdf"}, {"name": "Instructivo ArcGis para aplicar parametros", "category": "geodesia", "value": 6, "url": "https://www.ign.gob.ar/posgar07_pg_web/documentos/Instructivo_ArcGis_para_aplicar_parametros.pdf"}, {"name": "2017 Nuevo Servicio de Posicionamiento Puntual Preciso para la Argentina", "category": "geodesia", "value": 6, "url": "https://www.ign.gob.ar/descargas/geodesia/2017_Nuevo_Servicio_de_Posicionamiento_Puntual_Preciso_para_la_Argentina.pdf"}, {"name": "Ojo del Condor 07", "category": "Otras Categorías", "value": 6, "url": "https://www.ign.gob.ar/descargas/elojodelcondor/Ojo_del_Condor_07.pdf"}, {"name": "Ojo del Condor 08", "category": "Otras Categorías", "value": 6, "url": "https://www.ign.gob.ar/descargas/elojodelcondor/Ojo_del_Condor_08.pdf"}, {"name": "area de desarrollo de fronteras", "category": "capas-sig", "value": 6, "url": "https://www.ign.gob.ar/capas-sig/metadata/area_de_desarrollo_de_fronteras.pdf"}, {"name": "areas de glaciologia BJ020", "category": "capas-sig", "value": 6, "url": "https://www.ign.gob.ar/capas-sig/metadata/areas_de_glaciologia_BJ020.pdf"}, {"name": "puntos de gestion de residuos AB030", "category": "capas-sig", "value": 6, "url": "https://www.ign.gob.ar/capas-sig/puntos_de_gestion_de_residuos_AB030.pdf"}, {"name": "areas de extraccion AA052", "category": "capas-sig", "value": 6, "url": "https://www.ign.gob.ar/capas-sig/areas_de_extraccion_AA052.pdf"}, {"name": "7 dengue zika salud 24", "category": "capas-sig", "value": 6, "url": "https://www.ign.gob.ar/capas-sig/metadata/7_dengue_zika_salud_24.pdf"}, {"name": "9 segemar volcanes riesgo 250k", "category": "capas-sig", "value": 6, "url": "https://www.ign.gob.ar/capas-sig/metadata/9_segemar_volcanes_riesgo_250k.pdf"}, {"name": "anticipando crecida cuencas ideba", "category": "capas-sig", "value": 6, "url": "https://www.ign.gob.ar/capas-sig/metadata/anticipando_crecida_cuencas_ideba.pdf"}, {"name": "sinagir regiones riesgo", "category": "capas-sig", "value": 6, "url": "https://www.ign.gob.ar/capas-sig/metadata/sinagir_regiones_riesgo.pdf"}, {"name": "nivelacion precision", "category": "capas-sig", "value": 6, "url": "https://www.ign.gob.ar/capas-sig/metadata/nivelacion_precision.pdf"}, {"name": "ramsac ntrip", "category": "capas-sig", "value": 6, "url": "https://www.ign.gob.ar/capas-sig/metadata/ramsac_ntrip.pdf"}, {"name": "calles IDESA", "category": "Otras Categorías", "value": 5, "url": "https://www.ign.gob.ar/descargas/geocodificacion/calles_IDESA.rar"}, {"name": "TE EREC ERECAUDA Guia Usuario", "category": "Otras Categorías", "value": 5, "url": "https://www.ign.gob.ar/erecauda/static/docs/TE_EREC_ERECAUDA_Guia_Usuario.pdf"}, {"name": "rio negro", "category": "Otras Categorías", "value": 5, "url": "https://www.ign.gob.ar/mosaicos-provinciales-sentinel2/2019/rio_negro.rar"}, {"name": "IGN TdF y Malvinas 2020", "category": "Otras Categorías", "value": 5, "url": "https://www.ign.gob.ar/mosaicos-provinciales-sentinel2/IGN_TdF_y_Malvinas_2020.zip"}, {"name": "Decreto 2101 Estructura IGN", "category": "Otras Categorías", "value": 5, "url": "https://www.ign.gob.ar/descargas/Marco-Legal/Decreto_2101_Estructura_IGN.pdf"}, {"name": "instructivo revision", "category": "Otras Categorías", "value": 5, "url": "https://www.ign.gob.ar/descargas/geografia/instructivo_revision.pdf"}, {"name": "2003 la georreferenciacion en cartografia", "category": "geodesia", "value": 5, "url": "https://www.ign.gob.ar/descargas/geodesia/2003_la_georreferenciacion_en_cartografia.pdf"}, {"name": "Topcon Magnet Field", "category": "geodesia", "value": 5, "url": "https://www.ign.gob.ar/descargas/Ramsac-ntrip/Topcon_Magnet_Field.pdf"}, {"name": "Ojo del Condor 03", "category": "Otras Categorías", "value": 5, "url": "https://www.ign.gob.ar/descargas/elojodelcondor/Ojo_del_Condor_03.pdf"}, {"name": "Ojo del Condor 06", "category": "Otras Categorías", "value": 5, "url": "https://www.ign.gob.ar/descargas/elojodelcondor/Ojo_del_Condor_06.pdf"}, {"name": "METAS Y PTB 2025", "category": "Otras Categorías", "value": 5, "url": "https://www.ign.gob.ar/descargas/datos-abiertos/METAS_Y_PTB_2025.pdf"}, {"name": "PLANISFERIO 2011", "category": "cartografia", "value": 5, "url": "https://www.ign.gob.ar/descargas/mapas/zip/PLANISFERIO_2011.zip"}, {"name": "areas de fabricacion y procesamiento AC507", "category": "capas-sig", "value": 5, "url": "https://www.ign.gob.ar/capas-sig/areas_de_fabricacion_y_procesamiento_AC507.pdf"}, {"name": "areas de gestion de residuos relleno sanitario", "category": "capas-sig", "value": 5, "url": "https://www.ign.gob.ar/capas-sig/areas_de_gestion_de_residuos_relleno_sanitario.pdf"}, {"name": "areas de geomorfologia DB560", "category": "capas-sig", "value": 5, "url": "https://www.ign.gob.ar/capas-sig/metadata/areas_de_geomorfologia_DB560.pdf"}, {"name": "complejos fronterizos", "category": "capas-sig", "value": 5, "url": "https://www.ign.gob.ar/capas-sig/metadata/complejos_fronterizos.pdf"}, {"name": "estructuras operativas y defensivas FA517", "category": "capas-sig", "value": 5, "url": "https://www.ign.gob.ar/capas-sig/metadata/estructuras_operativas_y_defensivas_FA517.pdf"}, {"name": "red pasma", "category": "capas-sig", "value": 5, "url": "https://www.ign.gob.ar/capas-sig/metadata/red_pasma.pdf"}, {"name": "ivsd 2022 depto", "category": "capas-sig", "value": 5, "url": "https://www.ign.gob.ar/capas-sig/metadata/ivsd_2022_depto.pdf"}, {"name": "anticipando crecida curvas nivel mdt 2015", "category": "capas-sig", "value": 5, "url": "https://www.ign.gob.ar/capas-sig/anticipando_crecida_curvas_nivel_mdt_2015.pdf"}, {"name": "11 exposicion peligrosidad sismica", "category": "capas-sig", "value": 5, "url": "https://www.ign.gob.ar/capas-sig/metadata/11_exposicion_peligrosidad_sismica.pdf"}, {"name": "inpres sismos", "category": "capas-sig", "value": 5, "url": "https://www.ign.gob.ar/capas-sig/metadata/inpres_sismos.pdf"}, {"name": "puertos alturas riesgo", "category": "capas-sig", "value": 5, "url": "https://www.ign.gob.ar/capas-sig/metadata/puertos_alturas_riesgo.pdf"}, {"name": "segemar riesgo volcanico 2025", "category": "capas-sig", "value": 5, "url": "https://www.ign.gob.ar/capas-sig/metadata/segemar_riesgo_volcanico_2025.pdf"}, {"name": "pr.13290", "category": "Otras Categorías", "value": 4, "url": "https://www.ign.gob.ar/art_revistas/pr.13290/pr.13290.pdf"}, {"name": "ev.15472", "category": "Otras Categorías", "value": 4, "url": "https://www.ign.gob.ar/trab_eventos/ev.15472/ev.15472.pdf"}, {"name": "neuquen", "category": "Otras Categorías", "value": 4, "url": "https://www.ign.gob.ar/mosaicos-provinciales-sentinel2/2019/neuquen.rar"}, {"name": "santa fe", "category": "Otras Categorías", "value": 4, "url": "https://www.ign.gob.ar/mosaicos-provinciales-sentinel2/2019/santa_fe.rar"}, {"name": "IGN Rio Negro 2020", "category": "Otras Categorías", "value": 4, "url": "https://www.ign.gob.ar/mosaicos-provinciales-sentinel2/IGN_Rio_Negro_2020.zip"}, {"name": "Decreto 554 IGM a IGN y designaci\u00f3n Directora", "category": "Otras Categorías", "value": 4, "url": "https://www.ign.gob.ar/descargas/Marco-Legal/Decreto_554_IGM_a_IGN_y_designaci%C3%B3n_Directora.pdf"}, {"name": "censo2022 condiciones habitacionales", "category": "Otras Categorías", "value": 4, "url": "https://www.ign.gob.ar/wp-content/uploads/2023/11/censo2022_condiciones_habitacionales.pdf"}, {"name": "2004 Red Nacional de Estaciones GPS Permanentes", "category": "geodesia", "value": 4, "url": "https://www.ign.gob.ar/descargas/geodesia/2004_Red_Nacional_de_Estaciones_GPS_Permanentes.pdf"}, {"name": "La Referencia Vertical", "category": "geodesia", "value": 4, "url": "https://www.ign.gob.ar/descargas/geodesia/La_Referencia_Vertical.pdf"}, {"name": "areas de extraccion AA012", "category": "capas-sig", "value": 4, "url": "https://www.ign.gob.ar/capas-sig/areas_de_extraccion_AA012.pdf"}, {"name": "12 regiones forestales 2015", "category": "capas-sig", "value": 4, "url": "https://www.ign.gob.ar/capas-sig/metadata/12_regiones_forestales_2015.pdf"}, {"name": "ivsd 2024 depto", "category": "capas-sig", "value": 4, "url": "https://www.ign.gob.ar/capas-sig/metadata/ivsd_2024_depto.pdf"}, {"name": "mayds pnmf regiones", "category": "capas-sig", "value": 4, "url": "https://www.ign.gob.ar/capas-sig/metadata/mayds_pnmf_regiones.pdf"}, {"name": "anticipando crecida areas alturas mdt 2015", "category": "capas-sig", "value": 4, "url": "https://www.ign.gob.ar/capas-sig/metadata/anticipando_crecida_areas_alturas_mdt_2015.pdf"}, {"name": "16 incendencia riesgo exclusion 2010", "category": "capas-sig", "value": 4, "url": "https://www.ign.gob.ar/capas-sig/metadata/16_incendencia_riesgo_exclusion_2010.pdf"}, {"name": "1 dengue zika salud 18", "category": "capas-sig", "value": 4, "url": "https://www.ign.gob.ar/capas-sig/metadata/1_dengue_zika_salud_18.pdf"}, {"name": "anticipando crecida emas", "category": "capas-sig", "value": 4, "url": "https://www.ign.gob.ar/capas-sig/metadata/anticipando_crecida_emas.pdf"}, {"name": "anticipando crecida pluviometro", "category": "capas-sig", "value": 4, "url": "https://www.ign.gob.ar/capas-sig/metadata/anticipando_crecida_pluviometro.pdf"}, {"name": "anticipando crecida subcuenca acumar", "category": "capas-sig", "value": 4, "url": "https://www.ign.gob.ar/capas-sig/metadata/anticipando_crecida_subcuenca_acumar.pdf"}, {"name": "inpres sismos zonificacion", "category": "capas-sig", "value": 4, "url": "https://www.ign.gob.ar/capas-sig/metadata/inpres_sismos_zonificacion.pdf"}, {"name": "mayds incendios provincia", "category": "capas-sig", "value": 4, "url": "https://www.ign.gob.ar/capas-sig/metadata/mayds_incendios_provincia.pdf"}, {"name": "red densificacion posgar", "category": "capas-sig", "value": 4, "url": "https://www.ign.gob.ar/capas-sig/metadata/red_densificacion_posgar.pdf"}, {"name": "BioOlascoaga", "category": "Otras Categorías", "value": 4, "url": "https://www.ign.gob.ar/descargas/biblioteca/BioOlascoaga.pdf"}, {"name": "Biblioteca IPGH", "category": "Otras Categorías", "value": 4, "url": "https://www.ign.gob.ar/snipgh/pdf/Biblioteca%20IPGH.pdf"}, {"name": "F14400-04-10V2 Solicitud de Admision", "category": "Otras Categorías", "value": 3, "url": "https://www.ign.gob.ar/descargas/congresos-eventos/F14400-04-10V2%20Solicitud%20de%20Admision.pdf"}, {"name": "Dat2Rin", "category": "Otras Categorías", "value": 3, "url": "https://www.ign.gob.ar/dscgi/ds.py/Get/File-269304/Dat2Rin.zip"}, {"name": "UNAVCO Teqc Tutorial", "category": "Otras Categorías", "value": 3, "url": "https://www.ign.gob.ar/software/data-processing/teqc/doc/UNAVCO_Teqc_Tutorial.pdf"}, {"name": "la rioja", "category": "Otras Categorías", "value": 3, "url": "https://www.ign.gob.ar/mosaicos-provinciales-sentinel2/2019/la_rioja.rar"}, {"name": "misiones", "category": "Otras Categorías", "value": 3, "url": "https://www.ign.gob.ar/mosaicos-provinciales-sentinel2/2019/misiones.rar"}, {"name": "IGN Jujuy 2020", "category": "Otras Categorías", "value": 3, "url": "https://www.ign.gob.ar/mosaicos-provinciales-sentinel2/IGN_Jujuy_2020.zip"}, {"name": "IGN San Juan 2020", "category": "Otras Categorías", "value": 3, "url": "https://www.ign.gob.ar/mosaicos-provinciales-sentinel2/IGN_San_Juan_2020.zip"}, {"name": "IGN Tucuman 2020", "category": "Otras Categorías", "value": 3, "url": "https://www.ign.gob.ar/mosaicos-provinciales-sentinel2/IGN_Tucuman_2020.zip"}, {"name": "Decision Administrativa 489-2019", "category": "Otras Categorías", "value": 3, "url": "https://www.ign.gob.ar/descargas/Marco-Legal/Decision_Administrativa_489-2019.zip"}, {"name": "Ley 26651-Obligatoriedad de uso Mapa Bicontinental", "category": "Otras Categorías", "value": 3, "url": "https://www.ign.gob.ar/descargas/Marco-Legal/Ley_26651-Obligatoriedad_de_uso_Mapa_Bicontinental.pdf"}, {"name": "resolucion1198", "category": "Otras Categorías", "value": 3, "url": "https://www.ign.gob.ar/descargas/resoluciones/resolucion1198.pdf"}, {"name": "resolucion 446 13", "category": "Otras Categorías", "value": 3, "url": "https://www.ign.gob.ar/descargas/resoluciones/resolucion_446_13.pdf"}, {"name": "Informe Bahia Blanca SMN marzo 2025", "category": "Otras Categorías", "value": 3, "url": "https://www.ign.gob.ar/sites/default/files/Informe_Bahia%20Blanca_SMN_marzo_2025.pdf"}, {"name": "2006 Definicion marco referencia Geodesico", "category": "geodesia", "value": 3, "url": "https://www.ign.gob.ar/descargas/geodesia/2006_Definicion_marco_referencia_Geodesico.pdf"}, {"name": "IGN0", "category": "geodesia", "value": 3, "url": "https://www.ign.gob.ar/archivos/geodesia/monografias_RAGA/IGN0.pdf"}, {"name": "2017 A new Argentinean gravimetric geoid model GEOIDEAR", "category": "geodesia", "value": 3, "url": "https://www.ign.gob.ar/descargas/geodesia/2017_A_new_Argentinean_gravimetric_geoid_model_GEOIDEAR.pdf"}, {"name": "Resoluci\u00f3n Secretaria de Energia 309-1993", "category": "geodesia", "value": 3, "url": "https://www.ign.gob.ar/descargas/geodesia/normativa/Resoluci%C3%B3n_Secretaria_de_Energia_309-1993.pdf"}, {"name": "2022 implementacion-del-servicio-ppp-ar-en-la-republica-argentina", "category": "geodesia", "value": 3, "url": "https://www.ign.gob.ar/descargas/geodesia/2022_implementacion-del-servicio-ppp-ar-en-la-republica-argentina.pdf"}, {"name": "2018 The history state and future of RAMSAC", "category": "geodesia", "value": 3, "url": "https://www.ign.gob.ar/descargas/geodesia/2018_The_history_state_and_future_of_RAMSAC.pdf"}, {"name": "2011 8 RAMSAC NTRIP", "category": "geodesia", "value": 3, "url": "https://www.ign.gob.ar/descargas/geodesia/PUBLICACIONES_SIRGAS/2011_8_RAMSAC_NTRIP.pdf"}, {"name": "Ojo del Condor 04", "category": "Otras Categorías", "value": 3, "url": "https://www.ign.gob.ar/descargas/elojodelcondor/Ojo_del_Condor_04.pdf"}, {"name": "notamodelo2025 1", "category": "cccg", "value": 3, "url": "https://www.ign.gob.ar/descargas/cccg/notamodelo2025_1.pdf"}, {"name": "areas de fabricacion y procesamiento BH220", "category": "capas-sig", "value": 3, "url": "https://www.ign.gob.ar/capas-sig/areas_de_fabricacion_y_procesamiento_BH220.pdf"}, {"name": "puntos de actividad agropecuaria AJ110", "category": "capas-sig", "value": 3, "url": "https://www.ign.gob.ar/capas-sig/metadata/puntos_de_actividad_agropecuaria_AJ110.pdf"}, {"name": "puntos de comunicacion AT080", "category": "capas-sig", "value": 3, "url": "https://www.ign.gob.ar/capas-sig/metadata/puntos_de_comunicacion_AT080.pdf"}, {"name": "puntos de estructura asociada AJ080", "category": "capas-sig", "value": 3, "url": "https://www.ign.gob.ar/capas-sig/metadata/puntos_de_estructura_asociada_AJ080.pdf"}, {"name": "puntos de estructura asociada AA051", "category": "capas-sig", "value": 3, "url": "https://www.ign.gob.ar/capas-sig/puntos_de_estructura_asociada_AA051.pdf"}, {"name": "puntos de extraccion AA010", "category": "capas-sig", "value": 3, "url": "https://www.ign.gob.ar/capas-sig/puntos_de_extraccion_AA010.pdf"}, {"name": "13 barrios renabap 2023", "category": "capas-sig", "value": 3, "url": "https://www.ign.gob.ar/capas-sig/metadata/13_barrios_renabap_2023.pdf"}, {"name": "14 comunidades indigenas 2023", "category": "capas-sig", "value": 3, "url": "https://www.ign.gob.ar/capas-sig/metadata/14_comunidades_indigenas_2023.pdf"}, {"name": "18 inmat indec 2022", "category": "capas-sig", "value": 3, "url": "https://www.ign.gob.ar/capas-sig/metadata/18_inmat_indec_2022.pdf"}, {"name": "barrios renabap 2022", "category": "capas-sig", "value": 3, "url": "https://www.ign.gob.ar/capas-sig/metadata/barrios_renabap_2022.pdf"}, {"name": "cant poblacion radio indec", "category": "capas-sig", "value": 3, "url": "https://www.ign.gob.ar/capas-sig/metadata/cant_poblacion_radio_indec.pdf"}, {"name": "gravimetria igsn71", "category": "capas-sig", "value": 3, "url": "https://www.ign.gob.ar/capas-sig/metadata/gravimetria_igsn71.pdf"}, {"name": "gravimetria rpo", "category": "capas-sig", "value": 3, "url": "https://www.ign.gob.ar/capas-sig/metadata/gravimetria_rpo.pdf"}, {"name": "gravimetria rso", "category": "capas-sig", "value": 3, "url": "https://www.ign.gob.ar/capas-sig/metadata/gravimetria_rso.pdf"}, {"name": "gravimetria rto", "category": "capas-sig", "value": 3, "url": "https://www.ign.gob.ar/capas-sig/metadata/gravimetria_rto.pdf"}, {"name": "6 dengue zika salud 23", "category": "capas-sig", "value": 3, "url": "https://www.ign.gob.ar/capas-sig/metadata/6_dengue_zika_salud_23.pdf"}, {"name": "anticipando crecida casas relevadas", "category": "capas-sig", "value": 3, "url": "https://www.ign.gob.ar/capas-sig/metadata/anticipando_crecida_casas_relevadas.pdf"}, {"name": "anticipando crecida escuelas", "category": "capas-sig", "value": 3, "url": "https://www.ign.gob.ar/capas-sig/metadata/anticipando_crecida_escuelas.pdf"}, {"name": "anticipando crecida lugares estrategicos", "category": "capas-sig", "value": 3, "url": "https://www.ign.gob.ar/capas-sig/metadata/anticipando_crecida_lugares_estrategicos.pdf"}, {"name": "iea 2022", "category": "Otras Categorías", "value": 2, "url": "https://www.ign.gob.ar/contenidos/archivos/Reorganizacion/planeamiento/publicaciones/iea_2022.pdf"}, {"name": "informe estudio resiliencia urbana", "category": "Otras Categorías", "value": 2, "url": "https://www.ign.gob.ar/frbb/info/secretarias/legal/institucional/informe_estudio_resiliencia_urbana.pdf"}, {"name": "INFORME IPGH 2010", "category": "Otras Categorías", "value": 2, "url": "https://www.ign.gob.ar/snipgh/pdf/%3Cbr%20/%3EINFORME%20IPGH%202010.pdf"}, {"name": "Mejor-Tesis-de-Maestria-en-Historia 2017", "category": "Otras Categorías", "value": 2, "url": "https://www.ign.gob.ar/HISTORIA/premios/Mejor-Tesis-de-Maestria-en-Historia_2017.pdf"}, {"name": "chaco", "category": "Otras Categorías", "value": 2, "url": "https://www.ign.gob.ar/mosaicos-provinciales-sentinel2/2019/chaco.rar"}, {"name": "chubut", "category": "Otras Categorías", "value": 2, "url": "https://www.ign.gob.ar/mosaicos-provinciales-sentinel2/2019/chubut.rar"}, {"name": "cordoba", "category": "Otras Categorías", "value": 2, "url": "https://www.ign.gob.ar/mosaicos-provinciales-sentinel2/2019/cordoba.rar"}, {"name": "santa cruz", "category": "Otras Categorías", "value": 2, "url": "https://www.ign.gob.ar/mosaicos-provinciales-sentinel2/2019/santa_cruz.rar"}, {"name": "IGN Neuquen 2020", "category": "Otras Categorías", "value": 2, "url": "https://www.ign.gob.ar/mosaicos-provinciales-sentinel2/IGN_Neuquen_2020.zip"}, {"name": "IGN Santa Fe 2020", "category": "Otras Categorías", "value": 2, "url": "https://www.ign.gob.ar/mosaicos-provinciales-sentinel2/IGN_Santa_Fe_2020.zip"}, {"name": "Decision Administrativa 520-1996", "category": "Otras Categorías", "value": 2, "url": "https://www.ign.gob.ar/descargas/Marco-Legal/Decision%20Administrativa%20520-1996.pdf"}, {"name": "Decreto 11448-1879", "category": "Otras Categorías", "value": 2, "url": "https://www.ign.gob.ar/descargas/Marco-Legal/Decreto%2011448-1879.pdf"}, {"name": "Ley Nacional de Catastro-Ley 26.209-A\u00f1o-2007", "category": "Otras Categorías", "value": 2, "url": "https://www.ign.gob.ar/descargas/Marco-Legal/Ley_Nacional_de_Catastro-Ley_26.209-A%C3%B1o-2007.pdf"}, {"name": "resolucion121-2012", "category": "Otras Categorías", "value": 2, "url": "https://www.ign.gob.ar/descargas/resoluciones/resolucion121-2012.pdf"}, {"name": "resolucion 447 13", "category": "Otras Categorías", "value": 2, "url": "https://www.ign.gob.ar/descargas/resoluciones/resolucion_447_13.pdf"}, {"name": "ROSR", "category": "geodesia", "value": 2, "url": "https://www.ign.gob.ar/archivos/geodesia/monografias_RAGA/ROSR.pdf"}, {"name": "SCRI", "category": "geodesia", "value": 2, "url": "https://www.ign.gob.ar/archivos/geodesia/monografias_RAGA/SCRI.pdf"}, {"name": "1954 Anuario XIV", "category": "geodesia", "value": 2, "url": "https://www.ign.gob.ar/descargas/geodesia/1954_Anuario%20XIV.pdf"}, {"name": "2002 Contribucion Argentina Desarrollo Proyecto Sirgas", "category": "geodesia", "value": 2, "url": "https://www.ign.gob.ar/descargas/geodesia/2002_Contribucion_Argentina_Desarrollo_Proyecto_Sirgas.pdf"}, {"name": "2002 Geoid Study in Tierra del Fuego", "category": "geodesia", "value": 2, "url": "https://www.ign.gob.ar/descargas/geodesia/2002_Geoid_Study_in_Tierra_del_Fuego.pdf"}, {"name": "2002 Sistema de Referencia Vertical en Argentina", "category": "geodesia", "value": 2, "url": "https://www.ign.gob.ar/descargas/geodesia/2002_Sistema_de_Referencia_Vertical_en_Argentina.pdf"}, {"name": "ModeloVelocidades", "category": "geodesia", "value": 2, "url": "https://www.ign.gob.ar/descargas/geodesia/ModeloVelocidades.pdf"}, {"name": "gravimetria raga", "category": "geodesia", "value": 2, "url": "https://www.ign.gob.ar/capas-sig/metadata/gravimetria_raga.pdf"}, {"name": "1970 Informe Nacional de Actividades Gravimetricas para el periodo 1965-1970", "category": "geodesia", "value": 2, "url": "https://www.ign.gob.ar/descargas/geodesia/1970_Informe_Nacional_de_Actividades_Gravimetricas_para_el_periodo_1965-1970.pdf"}, {"name": "Nuevo ajuste de la red de nivelacion", "category": "geodesia", "value": 2, "url": "https://www.ign.gob.ar/descargas/geodesia/Nuevo_ajuste_de_la_red_de_nivelacion.pdf"}, {"name": "Buenos Aires Disposicion 538-2011", "category": "geodesia", "value": 2, "url": "https://www.ign.gob.ar/descargas/geodesia/normativa/Buenos_Aires_Disposicion_538-2011.pdf"}, {"name": "Parametros POSGAR07", "category": "geodesia", "value": 2, "url": "https://www.ign.gob.ar/descargas/geodesia/POSGAR07/Parametros_POSGAR07.pdf"}, {"name": "2010 11 RAMSAC NTRIP", "category": "geodesia", "value": 2, "url": "https://www.ign.gob.ar/descargas/geodesia/PUBLICACIONES_SIRGAS/2010_11_RAMSAC_NTRIP.pdf"}, {"name": "VEL-Ar Linux x64", "category": "geodesia", "value": 2, "url": "https://www.ign.gob.ar/archivos/velar/VEL-Ar_Linux_x64.zip"}, {"name": "2016 CPC-Ar y su aplicacion en la generacion de Vel-Ar", "category": "geodesia", "value": 2, "url": "https://www.ign.gob.ar/descargas/geodesia/2016_CPC-Ar_y_su_aplicacion_en_la_generacion_de_Vel-Ar.pdf"}, {"name": "areas de estructura asociada 010601", "category": "capas-sig", "value": 2, "url": "https://www.ign.gob.ar/capas-sig/areas_de_estructura_asociada_010601.pdf"}, {"name": "areas de gestion de residuos AB000", "category": "capas-sig", "value": 2, "url": "https://www.ign.gob.ar/capas-sig/metadata/areas_de_gestion_de_residuos_AB000.pdf"}, {"name": "lineas de cruces y enlaces AQ040", "category": "capas-sig", "value": 2, "url": "https://www.ign.gob.ar/capas-sig/metadata/lineas_de_cruces_y_enlaces_AQ040.pdf"}, {"name": "lineas de puertos y muelles BB041", "category": "capas-sig", "value": 2, "url": "https://www.ign.gob.ar/capas-sig/metadata/lineas_de_puertos_y_muelles_BB041.pdf"}, {"name": "puntos de comunicacion AT010", "category": "capas-sig", "value": 2, "url": "https://www.ign.gob.ar/capas-sig/metadata/puntos_de_comunicacion_AT010.pdf"}, {"name": "presas azud", "category": "capas-sig", "value": 2, "url": "https://www.ign.gob.ar/capas-sig/presas_azud.pdf"}, {"name": "ivsd 2010", "category": "capas-sig", "value": 2, "url": "https://www.ign.gob.ar/capas-sig/metadata/ivsd_2010.pdf"}, {"name": "ivsd 2010 amba pirna", "category": "capas-sig", "value": 2, "url": "https://www.ign.gob.ar/capas-sig/metadata/ivsd_2010_amba_pirna.pdf"}, {"name": "gravimetria bacara", "category": "capas-sig", "value": 2, "url": "https://www.ign.gob.ar/capas-sig/metadata/gravimetria_bacara.pdf"}, {"name": "19 riesgo seguridad alimentaria 2010", "category": "capas-sig", "value": 2, "url": "https://www.ign.gob.ar/capas-sig/metadata/19_riesgo_seguridad_alimentaria_2010.pdf"}, {"name": "2 dengue zika salud 19", "category": "capas-sig", "value": 2, "url": "https://www.ign.gob.ar/capas-sig/metadata/2_dengue_zika_salud_19.pdf"}, {"name": "3 dengue zika salud 20", "category": "capas-sig", "value": 2, "url": "https://www.ign.gob.ar/capas-sig/metadata/3_dengue_zika_salud_20.pdf"}, {"name": "4 dengue zika salud 21", "category": "capas-sig", "value": 2, "url": "https://www.ign.gob.ar/capas-sig/metadata/4_dengue_zika_salud_21.pdf"}, {"name": "5 dengue zika salud 22", "category": "capas-sig", "value": 2, "url": "https://www.ign.gob.ar/capas-sig/metadata/5_dengue_zika_salud_22.pdf"}, {"name": "anticipando crecida reglas alturas", "category": "capas-sig", "value": 2, "url": "https://www.ign.gob.ar/capas-sig/metadata/anticipando_crecida_reglas_alturas.pdf"}, {"name": "puntos aproximados protocolos remocion masa", "category": "capas-sig", "value": 2, "url": "https://www.ign.gob.ar/capas-sig/metadata/puntos_aproximados_protocolos_remocion_masa.pdf"}, {"name": "Discurso Asuncion Cimbaro", "category": "Otras Categorías", "value": 1, "url": "https://www.ign.gob.ar/descargas/Discurso_Asuncion_Cimbaro.pdf"}, {"name": "1", "category": "Otras Categorías", "value": 1, "url": "https://www.ign.gob.ar/descargas/sig/Publicaciones%20pdf/01.pdf"}, {"name": "INF97", "category": "Otras Categorías", "value": 1, "url": "https://www.ign.gob.ar/snipgh/pdf/INF97.pdf"}, {"name": "Informe Mensual de Generaci...", "category": "Otras Categorías", "value": 1, "url": "https://www.ign.gob.ar/static-content/CammesaWeb/download-manager-files/RenovablesIMGRV/Informe%20Mensual%20de%20Generaci%"}, {"name": "ProgramaJornadaMalvinas", "category": "Otras Categorías", "value": 1, "url": "https://www.ign.gob.ar/descargas/ProgramaJornadaMalvinas.pdf"}, {"name": "formosa", "category": "Otras Categorías", "value": 1, "url": "https://www.ign.gob.ar/mosaicos-provinciales-sentinel2/2019/formosa.rar"}, {"name": "la pampa", "category": "Otras Categorías", "value": 1, "url": "https://www.ign.gob.ar/mosaicos-provinciales-sentinel2/2019/la_pampa.rar"}, {"name": "san luis", "category": "Otras Categorías", "value": 1, "url": "https://www.ign.gob.ar/mosaicos-provinciales-sentinel2/2019/san_luis.rar"}, {"name": "santiago del estero", "category": "Otras Categorías", "value": 1, "url": "https://www.ign.gob.ar/mosaicos-provinciales-sentinel2/2019/santiago_del_estero.rar"}, {"name": "tdf", "category": "Otras Categorías", "value": 1, "url": "https://www.ign.gob.ar/mosaicos-provinciales-sentinel2/2019/tdf.rar"}, {"name": "IGN Chaco 2020", "category": "Otras Categorías", "value": 1, "url": "https://www.ign.gob.ar/mosaicos-provinciales-sentinel2/IGN_Chaco_2020.zip"}, {"name": "IGN Chubut 2020", "category": "Otras Categorías", "value": 1, "url": "https://www.ign.gob.ar/mosaicos-provinciales-sentinel2/IGN_Chubut_2020.zip"}, {"name": "IGN Corrientes 2020", "category": "Otras Categorías", "value": 1, "url": "https://www.ign.gob.ar/mosaicos-provinciales-sentinel2/IGN_Corrientes_2020.zip"}, {"name": "IGN Entre Rios 2020", "category": "Otras Categorías", "value": 1, "url": "https://www.ign.gob.ar/mosaicos-provinciales-sentinel2/IGN_Entre_Rios_2020.zip"}, {"name": "IGN La Rioja 2020", "category": "Otras Categorías", "value": 1, "url": "https://www.ign.gob.ar/mosaicos-provinciales-sentinel2/IGN_La_Rioja_2020.zip"}, {"name": "IGN Misiones 2020", "category": "Otras Categorías", "value": 1, "url": "https://www.ign.gob.ar/mosaicos-provinciales-sentinel2/IGN_Misiones_2020.zip"}, {"name": "IGN Salta 2020", "category": "Otras Categorías", "value": 1, "url": "https://www.ign.gob.ar/mosaicos-provinciales-sentinel2/IGN_Salta_2020.zip"}, {"name": "IGN San Luis 2020", "category": "Otras Categorías", "value": 1, "url": "https://www.ign.gob.ar/mosaicos-provinciales-sentinel2/IGN_San_Luis_2020.zip"}, {"name": "IGN Santa Cruz 2020", "category": "Otras Categorías", "value": 1, "url": "https://www.ign.gob.ar/mosaicos-provinciales-sentinel2/IGN_Santa_Cruz_2020.zip"}, {"name": "Decreto 1410-2007", "category": "Otras Categorías", "value": 1, "url": "https://www.ign.gob.ar/descargas/Marco-Legal/Decreto%201410-2007.pdf"}, {"name": "Decreto 8805-1961", "category": "Otras Categorías", "value": 1, "url": "https://www.ign.gob.ar/descargas/Marco-Legal/Decreto%208805-1961.pdf"}, {"name": "Decreto 899-1926", "category": "Otras Categorías", "value": 1, "url": "https://www.ign.gob.ar/descargas/Marco-Legal/Decreto%20899-1926.pdf"}, {"name": "Decreto 9966-1946", "category": "Otras Categorías", "value": 1, "url": "https://www.ign.gob.ar/descargas/Marco-Legal/Decreto%209966-1946.pdf"}, {"name": "Decreto SN-1918", "category": "Otras Categorías", "value": 1, "url": "https://www.ign.gob.ar/descargas/Marco-Legal/Decreto%20SN-1918.pdf"}, {"name": "AnexoI 123-11", "category": "Otras Categorías", "value": 1, "url": "https://www.ign.gob.ar/descargas/Normativa/Disposiciones/AnexoI%20123-11.pdf"}, {"name": "resolucion815-2012", "category": "Otras Categorías", "value": 1, "url": "https://www.ign.gob.ar/descargas/Marco-Legal/resolucion815-2012.pdf"}, {"name": "resolucion815-2012", "category": "Otras Categorías", "value": 1, "url": "https://www.ign.gob.ar/descargas/resoluciones/resolucion815-2012.pdf"}, {"name": "resolucion 566 09", "category": "Otras Categorías", "value": 1, "url": "https://www.ign.gob.ar/descargas/resoluciones/resolucion_566_09.pdf"}, {"name": "resolucion 630 2009", "category": "Otras Categorías", "value": 1, "url": "https://www.ign.gob.ar/descargas/resoluciones/resolucion_630_2009.pdf"}, {"name": "manual para la elaboracion de mapas de riesgo", "category": "Otras Categorías", "value": 1, "url": "https://www.ign.gob.ar/sites/default/files/manual_para_la_elaboracion_de_mapas_de_riesgo.pdf"}, {"name": "BABL", "category": "geodesia", "value": 1, "url": "https://www.ign.gob.ar/archivos/geodesia/monografias_RAGA/BABL.pdf"}, {"name": "LYEM", "category": "geodesia", "value": 1, "url": "https://www.ign.gob.ar/archivos/geodesia/monografias_RAGA/LYEM.pdf"}, {"name": "1964 Anuario XVI", "category": "geodesia", "value": 1, "url": "https://www.ign.gob.ar/descargas/geodesia/1964_Anuario%20XVI.pdf"}, {"name": "1971 Informe Nacional de Actividades UGGI", "category": "geodesia", "value": 1, "url": "https://www.ign.gob.ar/descargas/geodesia/1971_Informe_Nacional_de_Actividades_UGGI.pdf"}, {"name": "1976 Anuario XVII", "category": "geodesia", "value": 1, "url": "https://www.ign.gob.ar/descargas/geodesia/1976_Anuario%20XVII.pdf"}, {"name": "2015 continuidad marcos ref geodesicos grandes sismos", "category": "geodesia", "value": 1, "url": "https://www.ign.gob.ar/descargas/geodesia/2015_continuidad_marcos_ref_geodesicos_grandes_sismos.pdf"}, {"name": "2015 deformacion co-sismica del terremoto de maule", "category": "geodesia", "value": 1, "url": "https://www.ign.gob.ar/descargas/geodesia/2015_deformacion_co-sismica_del_terremoto_de_maule.pdf"}, {"name": "2016 Nuevo modelo de prediccion de trayectorias GNSS", "category": "geodesia", "value": 1, "url": "https://www.ign.gob.ar/descargas/geodesia/2016_Nuevo_modelo_de_prediccion_de_trayectorias_GNSS.pdf"}, {"name": "2020 Towards the Realization of the IHRF", "category": "geodesia", "value": 1, "url": "https://www.ign.gob.ar/descargas/geodesia/2020_Towards_the_Realization_of_the_IHRF.pdf"}, {"name": "2006 8 CPGMA", "category": "geodesia", "value": 1, "url": "https://www.ign.gob.ar/descargas/geodesia/PUBLICACIONES_SIRGAS/2006_8_CPGMA.pdf"}, {"name": "2016 Nueva Red Gravimetrica de Primer Orden", "category": "geodesia", "value": 1, "url": "https://www.ign.gob.ar/descargas/geodesia/2016_Nueva_Red_Gravimetrica_de_Primer_Orden.pdf"}, {"name": "Gravimetria y Metodos de Calculo", "category": "geodesia", "value": 1, "url": "https://www.ign.gob.ar/descargas/geodesia/Gravimetria_y_Metodos_de_Calculo.pdf"}, {"name": "2002 Hacia nueva Referencia Vertical Argentina", "category": "geodesia", "value": 1, "url": "https://www.ign.gob.ar/descargas/geodesia/2002_Hacia__nueva_Referencia_Vertical_Argentina.pdf"}, {"name": "Novedades sobre la red de nivelacion", "category": "geodesia", "value": 1, "url": "https://www.ign.gob.ar/descargas/geodesia/Novedades_sobre_la_red_de_nivelacion.pdf"}, {"name": "Buenos Aires Disposicion 384-2009", "category": "geodesia", "value": 1, "url": "https://www.ign.gob.ar/descargas/geodesia/normativa/Buenos_Aires_Disposicion_384-2009.pdf"}, {"name": "Catamarca Resolucion AGC 249-2018", "category": "geodesia", "value": 1, "url": "https://www.ign.gob.ar/descargas/geodesia/normativa/Catamarca_Resolucion_AGC_249-2018.pdf"}, {"name": "Tierra del Fuego Circular 02-1995", "category": "geodesia", "value": 1, "url": "https://www.ign.gob.ar/descargas/geodesia/normativa/Tierra_del_Fuego_Circular_02-1995.pdf"}, {"name": "Tierra del Fuego Resolucion 02-2012", "category": "geodesia", "value": 1, "url": "https://www.ign.gob.ar/descargas/geodesia/normativa/Tierra_del_Fuego_Resolucion_02-2012.pdf"}, {"name": "PosicionamientoprecisoArgentinaRAMSACNTRIP2010", "category": "geodesia", "value": 1, "url": "https://www.ign.gob.ar/descargas/geodesia/PosicionamientoprecisoArgentinaRAMSACNTRIP2010.pdf"}, {"name": "Cambio Marco Referencia Geocalc", "category": "geodesia", "value": 1, "url": "https://www.ign.gob.ar/descargas/geodesia/POSGAR07/Cambio_Marco_Referencia_Geocalc.pdf"}, {"name": "Sokkia GRX2700 ISX", "category": "geodesia", "value": 1, "url": "https://www.ign.gob.ar/descargas/Ramsac-ntrip/Sokkia_GRX2700_ISX.pdf"}, {"name": "2006 RAMSAC presente y futuro", "category": "geodesia", "value": 1, "url": "https://www.ign.gob.ar/descargas/geodesia/2006_RAMSAC_presente_y_futuro.pdf"}, {"name": "RINEX Converter 3.15", "category": "geodesia", "value": 1, "url": "https://www.ign.gob.ar/Land%20Survey/Utility%20Software/RINEX%20Converter/V3.15/RINEX%20Converter%203.15.zip"}, {"name": "Ojo del Condor 07 INSERT", "category": "Otras Categorías", "value": 1, "url": "https://www.ign.gob.ar/descargas/elojodelcondor/Ojo_del_Condor_07_INSERT.pdf"}, {"name": "Ojo del Condor 08 INSERT", "category": "Otras Categorías", "value": 1, "url": "https://www.ign.gob.ar/descargas/elojodelcondor/Ojo_del_Condor_08_INSERT.pdf"}, {"name": "Memo20-15Modificaciones al Manual de Signos Cartogr\u00e1ficos", "category": "cartografia", "value": 1, "url": "https://www.ign.gob.ar/descargas/memorandums/Memo20-15Modificaciones_al_Manual_de_Signos_Cartogr%C3%A1ficos_e_Informaci%C3"}, {"name": "areas de actividad agropecuaria AJ110", "category": "capas-sig", "value": 1, "url": "https://www.ign.gob.ar/capas-sig/metadata/areas_de_actividad_agropecuaria_AJ110.pdf"}, {"name": "areas de gestion de residuos AB030", "category": "capas-sig", "value": 1, "url": "https://www.ign.gob.ar/capas-sig/metadata/areas_de_gestion_de_residuos_AB030.pdf"}, {"name": "estructuras operativas y defensivas 090101", "category": "capas-sig", "value": 1, "url": "https://www.ign.gob.ar/capas-sig/metadata/estructuras_operativas_y_defensivas_090101.pdf"}, {"name": "puntos de estructura asociada AQ116", "category": "capas-sig", "value": 1, "url": "https://www.ign.gob.ar/capas-sig/puntos_de_estructura_asociada_AQ116.pdf"}, {"name": "15 estrato socioeconomico 2010", "category": "capas-sig", "value": 1, "url": "https://www.ign.gob.ar/capas-sig/metadata/15_estrato_socioeconomico_2010.pdf"}, {"name": "indec cobertura salud 2010", "category": "capas-sig", "value": 1, "url": "https://www.ign.gob.ar/capas-sig/metadata/indec_cobertura_salud_2010.pdf"}, {"name": "ivsd 2022 pcia", "category": "capas-sig", "value": 1, "url": "https://www.ign.gob.ar/capas-sig/metadata/ivsd_2022_pcia.pdf"}, {"name": "deis morbilidad", "category": "capas-sig", "value": 1, "url": "https://www.ign.gob.ar/capas-sig/metadata/deis_morbilidad.pdf"}];
+        let currentCategory = null;
+        let selectedDetailCategories = [];
+        let currentTop = 10;
+        let currentDetailChart = "bar";
+        let currentCategoryChart = "treemap";
+
+        const colors = d3.scaleOrdinal(d3.schemeTableau10);
+        const detailPieColor = d3.scaleOrdinal([
+            "#9fd3ff",
+            "#a9e6d8",
+            "#c6efb2",
+            "#f6ea93",
+            "#ffd19a",
+            "#ffb8a9",
+            "#f2b4d6",
+            "#d8b6ff",
+            "#b8c0ff",
+            "#9adff3",
+            "#aef1ea",
+            "#f8d7b5"
+        ]);
+        let detailPieColorCount = 1;
+
+        function getAvailableCategories() {
+            return Array.from(new Set(rawData.map(d => d.category)))
+                .sort((a, b) => a.localeCompare(b, 'es'));
+        }
+
+        function normalizeCategoryName(name) {
+            const normalized = `${name}`.trim().toLowerCase();
+            if (normalized === "otras categorías") return "Otras Categorías";
+
+            return normalized
+                .split(/([ -])/)
+                .map(part => {
+                    if (part === " " || part === "-") return part;
+                    if (!part) return part;
+                    return part.charAt(0).toLocaleUpperCase('es-ES') + part.slice(1).toLocaleLowerCase('es-ES');
+                })
+                .join("");
+        }
+
+        function init() {
+            selectedDetailCategories = getAvailableCategories();
+            renderDetailCategorySelector();
+            renderCategoryDistribution();
+            renderDetailChart();
+
+            d3.select("#top-selector").on("change", function() {
+                currentTop = +this.value;
+                renderDetailChart();
+            });
+
+            d3.select("#detail-chart-selector").on("change", function() {
+                currentDetailChart = this.value;
+                renderDetailChart();
+            });
+
+            d3.select("#category-chart-selector").on("change", function() {
+                currentCategoryChart = this.value;
+                renderCategoryDistribution();
+            });
+
+            d3.select("#reset-filter").on("click", function() {
+                selectedDetailCategories = getAvailableCategories();
+                syncDetailCategorySelector();
+                d3.select(this).style("display", "none");
+                renderDetailChart();
+            });
+        }
+
+        function setDetailCategoryMessage(message = "", isVisible = false) {
+            const node = d3.select("#detail-category-message");
+            node.text(message || "");
+            node.classed("is-visible", isVisible && !!message);
+        }
+
+        function setSelectedDetailCategories(nextCategories, shouldRender = true) {
+            const availableCategories = getAvailableCategories();
+            const next = Array.from(new Set(nextCategories)).filter(category => availableCategories.includes(category));
+            selectedDetailCategories = next;
+            syncDetailCategorySelector();
+            if (shouldRender) {
+                renderDetailChart();
+            }
+        }
+
+        function formatCategoryName(name) {
+            return normalizeCategoryName(name.replace(/-/g, " "));
+        }
+
+        function truncateText(text, maxLength = 42) {
+            return text.length > maxLength ? `${text.slice(0, maxLength - 1)}…` : text;
+        }
+
+        function getCategoryStats() {
+            const grouped = d3.rollups(
+                rawData,
+                v => ({
+                    value: d3.sum(v, d => d.value),
+                    events: v.length
+                }),
+                d => d.category
+            ).map(([name, stats]) => ({ name, ...stats }));
+
+            const totalValue = d3.sum(grouped, d => d.value);
+
+            return grouped
+                .map(d => ({ ...d, percentage: totalValue ? (d.value / totalValue) * 100 : 0 }))
+                .sort((a, b) => b.value - a.value);
+        }
+
+        function renderCategoryLegend(catData) {
+            const legend = d3.select("#category-legend");
+            legend.selectAll("*").remove();
+
+            const rows = legend.selectAll(".legend-item")
+                .data(catData)
+                .enter()
+                .append("div")
+                .attr("class", "legend-item")
+                .on("click", (event, d) => {
+                    toggleDetailCategory(d.name);
+                });
+
+            rows.append("div")
+                .attr("class", "legend-color")
+                .style("background", d => colors(d.name));
+
+            const info = rows.append("div");
+
+            info.append("div")
+                .attr("class", "legend-main")
+                .html(d => `<strong>${formatCategoryName(d.name)}</strong> <span style="display:inline-block; margin-left:6px; padding:1px 6px; border-radius:999px; background:#eef5fb; color:#005581; font-size:11px;">${d.percentage.toFixed(1)}%</span> · ${d.events} eventos`);
+
+            info.append("div")
+                .attr("class", "legend-sub")
+                .text(d => `${d.value.toLocaleString()} descargas`);
+        }
+
+        function getDetailData() {
+            const filteredData = selectedDetailCategories.length > 0
+                ? rawData.filter(d => selectedDetailCategories.includes(d.category))
+                : [];
+
+            const topData = filteredData.slice()
+                .sort((a, b) => b.value - a.value)
+                .slice(0, currentTop)
+                .map(d => ({ ...d, isOthers: false }));
+
+            const totalValue = d3.sum(filteredData, d => d.value);
+
+            if (currentDetailChart !== "pie") {
+                return {
+                    filteredData,
+                    data: topData,
+                    totalValue
+                };
+            }
+
+            const topValue = d3.sum(topData, d => d.value);
+            const othersValue = Math.max(0, totalValue - topValue);
+            const pieData = topData.slice();
+
+            if (othersValue > 0) {
+                pieData.push({
+                    name: "otros",
+                    value: othersValue,
+                    url: null,
+                    category: "otros",
+                    isOthers: true
+                });
+            }
+
+            if (currentDetailChart === "pie") {
+                const displayCount = pieData.length;
+                detailPieColorCount = displayCount;
+            }
+
+            return {
+                filteredData,
+                data: pieData,
+                totalValue
+            };
+        }
+
+        function renderDetailCategorySelector() {
+            const selector = d3.select("#detail-category-selector");
+            const availableCategories = getAvailableCategories();
+
+            selector.selectAll("*").remove();
+            const items = selector.selectAll("label.detail-category-option")
+                .data(availableCategories)
+                .enter()
+                .append("label")
+                .attr("class", "detail-category-option");
+
+            items.append("input")
+                .attr("type", "checkbox")
+                .attr("value", d => d)
+                .property("checked", d => selectedDetailCategories.includes(d))
+                .on("change", function(event, d) {
+                    if (this.checked) {
+                        if (!selectedDetailCategories.includes(d)) {
+                            selectedDetailCategories.push(d);
+                        }
+                    } else {
+                        selectedDetailCategories = selectedDetailCategories.filter(cat => cat !== d);
+                    }
+                    syncDetailCategorySelector();
+                    renderDetailChart();
+                });
+
+            items.append("span")
+                .text(d => formatCategoryName(d));
+
+            syncDetailCategorySelector();
+        }
+
+        function syncDetailCategorySelector() {
+            const selector = d3.select("#detail-category-selector");
+            selector.selectAll("input[type='checkbox']")
+                .property("checked", d => selectedDetailCategories.includes(d));
+            d3.select("#reset-filter").style("display", selectedDetailCategories.length < getAvailableCategories().length ? "inline-block" : "none");
+
+            if (selectedDetailCategories.length === 0) {
+                setDetailCategoryMessage("Seleccioná al menos una categoría para ver el detalle.", true);
+            } else {
+                setDetailCategoryMessage("", false);
+            }
+        }
+
+        function toggleDetailCategory(categoryName) {
+            setSelectedDetailCategories([categoryName]);
+        }
+
+        function renderDetailEmptyState() {
+            const container = d3.select("#bar-chart-container");
+            container.selectAll("*").remove();
+            container.append("div")
+                .attr("class", "detail-empty-state")
+                .html("<div><strong>Seleccioná al menos una categoría</strong><br>para ver el detalle de archivos.</div>");
+
+            const legend = d3.select("#detail-legend");
+            legend.selectAll("*").remove();
+            legend.classed("is-hidden", true);
+        }
+
+        function renderDetailLegend(detailData, totalValue) {
+            const legend = d3.select("#detail-legend");
+            legend.selectAll("*").remove();
+
+            if (currentDetailChart !== "pie") {
+                legend.classed("is-hidden", true);
+                return;
+            }
+
+            legend.classed("is-hidden", false);
+
+            const rows = legend.selectAll(".detail-legend-item")
+                .data(detailData)
+                .enter()
+                .append("div")
+                .attr("class", "detail-legend-item");
+
+            rows.append("div")
+                .attr("class", "legend-color")
+                .style("background", (d, i) => d.isOthers ? "#c9d4df" : getDetailPieLegendColor(i));
+
+            const info = rows.append("div");
+
+            info.append("div")
+                .attr("class", "detail-legend-main")
+                .html(d => `<strong>${formatCategoryName(d.name)}</strong> · ${((d.value / totalValue) * 100).toFixed(1)}%`);
+
+            info.append("div")
+                .attr("class", "detail-legend-sub")
+                .text(d => `${d.value.toLocaleString()} descargas${d.isOthers ? " · resto no incluido" : ""}`);
+        }
+
+        function renderDetailChart() {
+            if (selectedDetailCategories.length === 0) {
+                renderDetailEmptyState();
+                setDetailCategoryMessage("Seleccioná al menos una categoría para ver el detalle.", true);
+                return;
+            }
+
+            const { data, totalValue } = getDetailData();
+            if (currentDetailChart === "pie") {
+                renderPieDetailChart(data, totalValue);
+            } else {
+                renderBarChart(data);
+            }
+            renderDetailLegend(data, totalValue);
+        }
+
+        function renderCategoryDistribution() {
+            const catData = getCategoryStats();
+            if (currentCategoryChart === "pie") {
+                renderPieChart(catData);
+            } else {
+                renderTreemap(catData);
+            }
+            renderCategoryLegend(catData);
+        }
+
+        function renderTreemap(catData) {
+            const width = 400;
+            const height = 400;
+            
+            const container = d3.select("#treemap-container");
+            container.selectAll("*").remove();
+            
+            const svg = container.append("svg")
+                .attr("width", "100%")
+                .attr("height", height)
+                .attr("viewBox", `0 0 ${width} ${height}`);
+
+            const root = d3.hierarchy({ children: catData })
+                .sum(d => d.value)
+                .sort((a, b) => b.value - a.value);
+
+            d3.treemap()
+                .size([width, height])
+                .padding(2)
+                (root);
+
+            const nodes = svg.selectAll("g")
+                .data(root.leaves())
+                .enter()
+                .append("g")
+                .attr("transform", d => `translate(${d.x0},${d.y0})`)
+                .on("click", (event, d) => {
+                    toggleDetailCategory(d.data.name);
+                });
+
+            nodes.append("rect")
+                .attr("class", "treemap-rect")
+                .attr("width", d => d.x1 - d.x0)
+                .attr("height", d => d.y1 - d.y0)
+                .attr("fill", d => colors(d.data.name));
+
+            nodes.append("text")
+                .attr("class", "treemap-text")
+                .attr("x", 5)
+                .attr("y", 20)
+                .text(d => (d.x1 - d.x0 > 70 && d.y1 - d.y0 > 28) ? truncateText(formatCategoryName(d.data.name), 24) : "");
+        }
+
+        function renderPieChart(catData) {
+            const width = 400;
+            const height = 400;
+            const radius = Math.min(width, height) / 2 - 12;
+
+            const container = d3.select("#treemap-container");
+            container.selectAll("*").remove();
+
+            const svg = container.append("svg")
+                .attr("width", "100%")
+                .attr("height", height)
+                .attr("viewBox", `0 0 ${width} ${height}`)
+                .append("g")
+                .attr("transform", `translate(${width / 2},${height / 2})`);
+
+            const pie = d3.pie()
+                .sort(null)
+                .value(d => d.value);
+
+            const arc = d3.arc()
+                .innerRadius(0)
+                .outerRadius(radius);
+
+            svg.selectAll("path")
+                .data(pie(catData))
+                .enter()
+                .append("path")
+                .attr("d", arc)
+                .attr("fill", d => colors(d.data.name))
+                .attr("stroke", "#fff")
+                .style("stroke-width", "2px")
+                .style("cursor", "pointer")
+                .on("mouseover", (event, d) => {
+                    const tooltip = d3.select("#tooltip");
+                    tooltip.style("visibility", "visible")
+                        .html(`<strong>${formatCategoryName(d.data.name)}</strong><br>${d.data.percentage.toFixed(1)}%<br>Archivos: ${d.data.events}<br>Descargas: ${d.data.value.toLocaleString()}`);
+                })
+                .on("mousemove", (event) => {
+                    d3.select("#tooltip")
+                        .style("top", (event.pageY - 10) + "px")
+                        .style("left", (event.pageX + 10) + "px");
+                })
+                .on("mouseout", () => d3.select("#tooltip").style("visibility", "hidden"))
+                .on("click", (event, d) => {
+                    toggleDetailCategory(d.data.name);
+                });
+        }
+
+        function renderBarChart(detailDataOverride = null) {
+            const margin = {top: 10, right: 30, bottom: 30, left: 260};
+            const width = 700 - margin.left - margin.right;
+
+            const container = d3.select("#bar-chart-container");
+            container.selectAll("*").remove();
+
+            const topData = detailDataOverride || getDetailData().data.filter(d => !d.isOthers);
+
+            const rowHeight = 26;
+            const chartHeight = Math.max(360, topData.length * rowHeight);
+            const height = chartHeight - margin.top - margin.bottom;
+
+            const svg = container.append("svg")
+                .attr("width", "100%")
+                .attr("height", chartHeight)
+                .append("g")
+                .attr("transform", `translate(${margin.left},${margin.top})`);
+
+            const y = d3.scaleBand()
+                .range([0, height])
+                .domain(topData.map(d => d.name))
+                .padding(.25);
+
+            const x = d3.scaleLinear()
+                .domain([0, d3.max(topData, d => d.value)])
+                .range([0, width]);
+
+            const yAxis = svg.append("g")
+                .call(d3.axisLeft(y).tickSize(0).tickFormat(d => truncateText(d, 34)));
+
+            yAxis
+                .selectAll("text")
+                .attr("class", "bar-label");
+
+            yAxis.selectAll("text")
+                .append("title")
+                .text(d => d);
+
+            svg.selectAll("rect")
+                .data(topData)
+                .enter()
+                .append("rect")
+                .attr("class", "bar")
+                .attr("y", d => y(d.name))
+                .attr("x", x(0))
+                .attr("width", d => x(d.value))
+                .attr("height", y.bandwidth())
+                .attr("fill", (d, i) => d3.interpolateTurbo(topData.length > 1 ? i / (topData.length - 1) : 0.5))
+                .on("mouseover", (event, d) => {
+                    const tooltip = d3.select("#tooltip");
+                    tooltip.style("visibility", "visible")
+                           .html(`<strong>${d.name}</strong><br>Descargas: ${d.value.toLocaleString()}<br><small>Click para abrir archivo</small>`);
+                })
+                .on("mousemove", (event) => {
+                    d3.select("#tooltip")
+                        .style("top", (event.pageY - 10) + "px")
+                        .style("left", (event.pageX + 10) + "px");
+                })
+                .on("mouseout", () => d3.select("#tooltip").style("visibility", "hidden"))
+                .on("click", (event, d) => window.open(d.url, "_blank"));
+        }
+
+        function renderPieDetailChart(detailData, totalValue) {
+            const width = 860;
+            const height = 560;
+            const radius = Math.min(width, height) / 2 - 30;
+
+            const container = d3.select("#bar-chart-container");
+            container.selectAll("*").remove();
+
+            const svg = container.append("svg")
+                .attr("width", "100%")
+                .attr("height", height)
+                .attr("viewBox", `0 0 ${width} ${height}`)
+                .append("g")
+                .attr("transform", `translate(${width / 2},${height / 2})`);
+
+            const pie = d3.pie()
+                .sort(null)
+                .value(d => d.value);
+
+            const arc = d3.arc()
+                .innerRadius(0)
+                .outerRadius(radius);
+
+            const labelArc = d3.arc()
+                .innerRadius(radius * 0.62)
+                .outerRadius(radius * 0.62);
+
+            const arcs = pie(detailData);
+
+            svg.selectAll("path")
+                .data(arcs)
+                .enter()
+                .append("path")
+                .attr("d", arc)
+                .attr("fill", (d, i) => d.data.isOthers ? "#c9d4df" : getDetailPieLegendColor(i))
+                .attr("stroke", "#fff")
+                .style("stroke-width", "2px")
+                .style("cursor", "pointer")
+                .attr("aria-label", d => `${formatCategoryName(d.data.name)}: ${((d.data.value / totalValue) * 100).toFixed(1)}%, ${d.data.value.toLocaleString()} descargas`)
+                .on("mouseover", (event, d) => {
+                    const tooltip = d3.select("#tooltip");
+                    tooltip.style("visibility", "visible")
+                        .html(`<strong>${formatCategoryName(d.data.name)}</strong><br>${((d.data.value / totalValue) * 100).toFixed(1)}%<br>Descargas: ${d.data.value.toLocaleString()}`);
+                })
+                .on("mousemove", (event) => {
+                    d3.select("#tooltip")
+                        .style("top", (event.pageY - 10) + "px")
+                        .style("left", (event.pageX + 10) + "px");
+                })
+                .on("mouseout", () => d3.select("#tooltip").style("visibility", "hidden"))
+                .on("click", (event, d) => {
+                    if (d.data.isOthers || !d.data.url) return;
+                    window.open(d.data.url, "_blank");
+                });
+
+            svg.selectAll("text.slice-label")
+                .data(arcs.filter(d => (d.endAngle - d.startAngle) > 0.35))
+                .enter()
+                .append("text")
+                .attr("class", "slice-label")
+                .attr("transform", d => `translate(${labelArc.centroid(d)})`)
+                .attr("text-anchor", "middle")
+                .attr("dy", "0.35em")
+                .style("font-size", "11px")
+                .style("fill", "#17324d")
+                .style("font-weight", "700")
+                .style("pointer-events", "none")
+                .text(d => {
+                    const name = formatCategoryName(d.data.name);
+                    const pct = ((d.data.value / totalValue) * 100).toFixed(0);
+                    return `${truncateText(name, 12)}\n${pct}%`;
+                });
+
+            svg.selectAll("text.slice-label")
+                .each(function(d) {
+                    const text = d3.select(this);
+                    const lines = text.text().split("\n");
+                    text.text(null);
+                    lines.forEach((line, i) => {
+                        text.append("tspan")
+                            .attr("x", 0)
+                            .attr("dy", i === 0 ? 0 : 12)
+                            .text(line);
+                    });
+                });
+        }
+
+        function getDetailPieLegendColor(index) {
+            return detailPieColor(index % detailPieColor.range().length);
+        }
+
+        init();
+    </script>
+</body>
+</html>
